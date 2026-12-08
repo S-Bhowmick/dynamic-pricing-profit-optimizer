@@ -1,8 +1,8 @@
 import os
 import tempfile
 import unittest
-from unittest.mock import patch
 from pathlib import Path
+from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
@@ -30,6 +30,14 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("Saved for £13.20", self.app.success[0].value)
         self.app.number_input(key="uk_units").set_value(80.0).run()
         self.assertFalse(self.app.success)
+
+    def test_bundled_demos_render_in_each_business_tab(self):
+        self.assertFalse(self.app.error)
+        metrics = {tab.label: {metric.value for metric in tab.metric} for tab in self.app.tabs}
+        self.assertIn("£13.20", metrics["Price simulator"])
+        self.assertIn("GBP 1,754.82", metrics["Portfolio"])
+        self.assertIn("GBP +77.19", metrics["Controlled pilot"])
+        self.assertIn("GBP 2,777.50", metrics["Monitoring"])
 
     def test_missing_cost_withholds_profit_recommendation(self):
         self.app.checkbox(key="uk_cost_known").uncheck().run()
