@@ -10,6 +10,11 @@
     "UK-08": "Holdout"
   },
   "baseline_weeks": 4,
+  "criteria": {
+    "maximum_stock_drop_pp": 2.0,
+    "maximum_units_loss": 5.0,
+    "minimum_profit_gain": 50.0
+  },
   "currency": "GBP",
   "followup_weeks": 4,
   "start": "2026-09-07"
