@@ -2,6 +2,16 @@
 
 [![Python checks](https://github.com/S-Bhowmick/dynamic-pricing-profit-optimizer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/S-Bhowmick/dynamic-pricing-profit-optimizer/actions/workflows/ci.yml)
 
+## Try the browser demo
+
+Save the [standalone demo HTML](docs/demo/index.html) and open it in a browser. The file contains the synthetic inputs, interface, and results. It runs offline and needs no Python installation.
+
+1. Start with **Base assumptions** and inspect **£11.40**. Expected weekly revenue rises by **£25.98** while contribution profit falls by **£14.01** versus the current £12.00 price.
+2. Select **£13.20**, the engine's recommendation in the base case. Review the range from **−£12.81 to +£50.00** in the stress cases before marking the price for review.
+3. Switch to **More price-sensitive shoppers** or **Limited stock** to see how an input assumption changes the decision.
+
+The demo uses three presets and records review choices on the page for the current session. Use the Streamlit quickstart below for custom data, portfolio approvals, and rollout monitoring.
+
 ## Business problem
 
 A discount can increase sales volume and revenue while reducing the amount the business earns after variable costs. This project helps retail and e-commerce teams compare weekly price options and see the assumptions and business rules behind each recommendation.
@@ -51,6 +61,10 @@ python -m pricing fixtures/uk_demo.json
 
 The CLI example uses the Python standard library. It returns `13.20` as the recommended price in GBP. Copy the example JSON to try another scenario. Use decimal strings for monetary amounts and rates, specify one currency throughout, and set the input tax rate to zero when the entered prices already exclude tax.
 
+## Rebuild the browser demo
+
+Run `python -m demo.build` after editing the UK demo fixture, pricing logic, or HTML template. The generated file is `docs/demo/index.html`. Run `python -m demo.build --check` to verify that the checked-in page matches its sources.
+
 ## Method
 
 - Expected units equal current weekly units multiplied by the candidate-to-current price ratio raised to the assumed elasticity.
@@ -75,6 +89,7 @@ The [data pipeline guide](docs/m5-data.md) covers the M5 sales and price panel. 
 | Path | Purpose |
 |---|---|
 | `dashboard.py` | Streamlit price simulator and evidence review |
+| `demo/`, `docs/demo/index.html` | Browser demo generator and standalone HTML |
 | `pricing/` | Scenario engine, M5 ingestion, demand models, portfolio optimizer, and pilot analysis |
 | `docs/m5-data.md` | Data acquisition, panel structure, and validation |
 | `docs/demand-models.md` | Forecast backtesting and elasticity results |
