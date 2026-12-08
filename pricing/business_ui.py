@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from pricing.pilot import design_pilot, evaluate_pilot, outcome_template, plan_json, read_plan
-from pricing.portfolio import CURRENCIES, PortfolioPlan, fingerprint, hundredths, optimise_portfolio, read_portfolio
+from pricing.portfolio import CURRENCIES, PortfolioPlan, fingerprint, hundredths, inspect_portfolio, optimise_portfolio
 from pricing.reviews import DECISIONS, ReviewStore
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -61,7 +61,21 @@ def portfolio_workspace() -> None:
         "PRICING_REVIEW_DB", str(FIXTURES.parent / "data/processed/portfolio_reviews.sqlite3")
     )))
     try:
-        products = read_portfolio(read_text(upload, SAMPLE_PORTFOLIO))
+        imported = inspect_portfolio(read_text(upload, SAMPLE_PORTFOLIO))
+        if upload is not None:
+            errors, warnings = imported.errors, imported.warnings
+            st.caption(f"Structurally valid rows: {len(imported.products)} · "
+                       f"Errors: {len(errors)} · Warnings: {len(warnings)}")
+            if errors or warnings:
+                st.dataframe(pd.DataFrame([
+                    {"Severity": severity, "CSV row": str(issue.line) if issue.line else "File",
+                     "Issue": issue.message}
+                    for severity, issues in (("Error", errors), ("Warning", warnings))
+                    for issue in issues
+                ]), hide_index=True, width="stretch")
+        if imported.errors:
+            raise ValueError("Fix the CSV errors and upload the corrected file before optimising the batch.")
+        products = list(imported.products)
         left, right = st.columns(2)
         max_changes = left.number_input(
             "Maximum price changes", min_value=0, max_value=len(products), value=min(2, len(products)),
