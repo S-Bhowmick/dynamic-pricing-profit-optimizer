@@ -268,8 +268,7 @@ def probability(value: float | None) -> str:
 
 
 def model_evidence() -> None:
-    st.subheader("M5 model evidence")
-    st.caption("Historical US retail data. Performance measures observed unit sales at historical prices.")
+    st.subheader("Model evidence")
     file = st.file_uploader("Upload model report (JSON)", type=["json"])
     default_path = ROOT / "data/processed/model_report.json"
     if file is None and not default_path.is_file():
@@ -277,6 +276,25 @@ def model_evidence() -> None:
         return
     try:
         report = json.loads(file.getvalue() if file else default_path.read_bytes())
+        provenance = report.get("provenance")
+        if provenance:
+            source = {
+                "m5": "M5 competition data", "synthetic": "Synthetic data",
+            }.get(provenance.get("data_source"), "Unspecified data source")
+            st.caption(
+                f"{source} · {provenance['sku_store_series']:,} SKU-store series · "
+                f"Retail weeks {provenance['first_week']} to {provenance['last_week']}"
+            )
+            with st.expander("Report provenance"):
+                fold_settings = provenance["backtest"]
+                st.write(f"Backtest configuration: {fold_settings['folds']} folds, "
+                         f"{fold_settings['weeks_per_fold']} weeks per fold.")
+                st.caption("Input panel SHA-256")
+                st.code(provenance["panel_sha256"], language=None)
+                st.json(provenance["versions"], expanded=False)
+        else:
+            st.caption("This report has no recorded dataset provenance.")
+        st.caption("Forecast metrics compare predictions with observed unit sales at recorded prices.")
         forecast = report["forecast"]
         baseline = forecast["seasonal_baseline"]
         boosted = forecast["gradient_boosting"]

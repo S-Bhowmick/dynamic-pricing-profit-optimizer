@@ -8,11 +8,11 @@ From the repository root, create the M5 sample using the [data guide](m5-data.md
 
 ```sh
 python -m pip install -r requirements-models.txt
-python -m pricing.demand
+python -m pricing.demand --data-source m5
 python -m unittest discover -s tests -p 'test_demand.py' -v
 ```
 
-The command writes `data/processed/model_report.json`. Use `--panel` and `--output` for custom paths and `--folds` and `--weeks-per-fold` to change the evaluation window. The simulator and the data ingestion command still run with Python's standard library.
+The command writes `data/processed/model_report.json`. It records the SHA-256 of the input CSV, the span of complete priced retail weeks and the SKU-store series count, the backtest settings, and the runtime versions. Use `--data-source m5` for competition data or `--data-source synthetic` for generated data. The source label reflects the operator's selection. The file hash lets reviewers compare the exact input bytes. Use `--panel` and `--output` for custom paths and `--folds` and `--weeks-per-fold` to change the evaluation window. The simulator and the data ingestion command still run with Python's standard library.
 
 ## Forecast design
 
