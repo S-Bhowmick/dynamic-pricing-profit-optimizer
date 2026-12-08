@@ -95,6 +95,15 @@ class ModelPipelineTests(unittest.TestCase):
         self.assertIn("scikit-learn", source["versions"])
         self.assertEqual(report["complete_priced_sku_weeks"], SKU_COUNT * WEEKS - 2)
         self.assertEqual(report["forecast"]["test_rows"], SKU_COUNT * 16)
+        per_series = report["forecast"]["by_series"]
+        self.assertEqual(len(per_series), SKU_COUNT)
+        self.assertEqual({item["test_rows"] for item in per_series}, {16})
+        self.assertEqual(sum(item["observed_units"] for item in per_series), report["forecast"]["observed_units"])
+        self.assertAlmostEqual(
+            sum(item["gradient_boosting"]["mae_units"] * item["test_rows"] for item in per_series)
+            / report["forecast"]["test_rows"],
+            report["forecast"]["gradient_boosting"]["mae_units"],
+        )
         self.assertTrue(math.isfinite(report["forecast"]["gradient_boosting"]["mae_units"]))
         self.assertEqual(report["next_week_forecast"]["week_start"], (FIRST_DAY + timedelta(weeks=WEEKS)).isoformat())
         self.assertEqual(len(report["next_week_forecast"]["series"]), SKU_COUNT)

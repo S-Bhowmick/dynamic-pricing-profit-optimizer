@@ -85,6 +85,16 @@ def score(actual, predicted) -> dict:
     }
 
 
+def score_forecasts(predictions: pd.DataFrame) -> dict:
+    return {
+        "test_rows": len(predictions),
+        "observed_units": float(predictions["units"].sum()),
+        "seasonal_baseline": score(predictions["units"], predictions["seasonal_baseline"]),
+        "gradient_boosting": score(predictions["units"], predictions["prediction"]),
+        "interval_coverage": float(predictions["covered"].mean()),
+    }
+
+
 def fit_forecaster(training: pd.DataFrame) -> HistGradientBoostingRegressor:
     if training["units"].sum() <= 0:
         raise ValueError("Training sales must include positive units")
@@ -153,19 +163,21 @@ def rolling_backtest(frame: pd.DataFrame, folds: int, weeks_per_fold: int) -> di
             "first_test_week": start.date().isoformat(),
             "last_test_week": (end - pd.Timedelta(weeks=1)).date().isoformat(),
             "training_rows": len(training), "calibration_rows": len(calibration),
-            "test_rows": len(test), "seasonal_baseline": score(test["units"], test["seasonal_baseline"]),
-            "gradient_boosting": score(test["units"], test["prediction"]),
-            "interval_coverage": float(test["covered"].mean()),
+            **score_forecasts(test),
         })
     predictions = pd.concat(all_predictions)
+    overall = score_forecasts(predictions)
+    coverage = overall.pop("interval_coverage")
     return {
         "forecast_type": "one week ahead, conditional on the week's selling price",
-        "test_rows": len(predictions),
-        "seasonal_baseline": score(predictions["units"], predictions["seasonal_baseline"]),
-        "gradient_boosting": score(predictions["units"], predictions["prediction"]),
+        **overall,
         "nominal_interval_coverage": 0.90,
-        "observed_interval_coverage": float(predictions["covered"].mean()),
+        "observed_interval_coverage": coverage,
         "folds": fold_reports,
+        "by_series": [
+            {"series_id": series, **score_forecasts(rows)}
+            for series, rows in predictions.groupby("id", sort=True)
+        ],
     }
 
 
