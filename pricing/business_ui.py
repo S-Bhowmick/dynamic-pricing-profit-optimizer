@@ -10,7 +10,8 @@ import streamlit as st
 
 from pricing.access import Access, require_reviewer
 from pricing.pilot import (
-    MAX_STORES, PilotCriteria, design_pilot, evaluate_pilot, outcome_template, plan_json, read_plan,
+    MAX_STORES, PilotCriteria, design_pilot, evaluate_baseline, evaluate_pilot,
+    outcome_template, plan_json, read_plan,
 )
 from pricing.pilot_power import plan_sample_size
 from pricing.portfolio import CURRENCIES, PortfolioPlan, fingerprint, hundredths, inspect_portfolio, optimise_portfolio
@@ -177,6 +178,32 @@ def pilot_sample_size() -> None:
                    "across groups, and a two-sided test. The defaults are illustrative.")
 
 
+def show_baseline_balance(balance: dict, currency: str) -> None:
+    labels = {
+        "contribution_profit": f"Weekly contribution per store ({currency})",
+        "units": "Weekly units per store",
+        "in_stock_rate": "In-stock rate",
+    }
+    table = []
+    for metric, values in balance.items():
+        treatment, holdout, difference = (
+            values["treatment_mean"], values["holdout_mean"], values["difference"],
+        )
+        if metric == "in_stock_rate":
+            treatment, holdout, difference = f"{treatment:.2%}", f"{holdout:.2%}", f"{difference * 100:+.2f} pp"
+        else:
+            treatment, holdout, difference = f"{treatment:,.2f}", f"{holdout:,.2f}", f"{difference:+,.2f}"
+        standardised = values["standardised_difference"]
+        table.append({
+            "Measure": labels[metric], "Treatment": treatment, "Holdout": holdout,
+            "Difference": difference,
+            "Standardised difference": f"{standardised:+.2f}" if standardised is not None else "Unavailable",
+        })
+    st.dataframe(pd.DataFrame(table), hide_index=True, width="stretch")
+    st.caption("Each store has equal weight. The standardised difference divides the gap by the pooled "
+               "spread across stores in the two groups. Interpret these comparisons with the store counts.")
+
+
 def pilot_workspace() -> None:
     st.subheader("Controlled pricing pilot")
     st.write("Assign stores to treatment and holdout groups, then compare changes in weekly outcomes.")
@@ -237,6 +264,17 @@ def pilot_workspace() -> None:
             )
         else:
             st.info("This plan has no saved outcome criteria. Results are reported without a threshold assessment.")
+        if mode != "Synthetic UK example":
+            with st.expander("Check baseline before rollout"):
+                st.download_button("Download baseline template", outcome_template(plan, baseline_only=True),
+                                   file_name="pilot-baseline-template.csv", mime="text/csv")
+                baseline_upload = st.file_uploader("Baseline store-week CSV", type=["csv"])
+                if baseline_upload is not None:
+                    try:
+                        balance = evaluate_baseline(plan, baseline_upload.getvalue().decode("utf-8-sig"))
+                        show_baseline_balance(balance, plan.currency)
+                    except ValueError as error:
+                        st.error(str(error))
         if mode == "Design a pilot":
             st.caption("Download the plan, then load the saved copy when the outcomes are ready.")
             return
@@ -263,6 +301,8 @@ def pilot_workspace() -> None:
             st.warning(f"Point estimates missed the saved criteria for {', '.join(failed)}.")
         elif failed == []:
             st.info("Point estimates meet the saved contribution, units, and in-stock criteria.")
+        with st.expander("Baseline balance"):
+            show_baseline_balance(report["baseline_balance"], plan.currency)
         st.caption(f"{report['treatment_stores']} treatment stores · {report['holdout_stores']} holdout stores. "
                    "Each effect compares the groups' average change from the baseline to the follow-up.")
     except (OSError, ValueError, OverflowError) as error:
