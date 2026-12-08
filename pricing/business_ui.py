@@ -1,0 +1,196 @@
+"""Streamlit views for portfolio planning, approval history, and pilot analysis."""
+
+import os
+import sqlite3
+from decimal import Decimal, DecimalException
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+from pricing.pilot import design_pilot, evaluate_pilot, outcome_template, plan_json, read_plan
+from pricing.portfolio import CURRENCIES, PortfolioPlan, fingerprint, hundredths, optimise_portfolio, read_portfolio
+from pricing.reviews import DECISIONS, ReviewStore
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+SAMPLE_PORTFOLIO = FIXTURES / "portfolio_uk.csv"
+
+
+def read_text(upload, sample: Path) -> str:
+    return upload.getvalue().decode("utf-8-sig") if upload is not None else sample.read_text(encoding="utf-8")
+
+
+def portfolio_review(plan: PortfolioPlan, store: ReviewStore) -> None:
+    st.subheader("Batch review")
+    plan_id = fingerprint(plan.snapshot())
+    with st.form(f"portfolio_review_{plan_id}"):
+        name = st.text_input("Reviewer", max_chars=80)
+        options = DECISIONS if plan.changed else DECISIONS[1:]
+        decision = st.radio("Batch decision", options, horizontal=True)
+        note = st.text_area("Batch review note", max_chars=500)
+        if st.form_submit_button("Save batch decision"):
+            try:
+                store.record(plan, decision, name, note)
+            except ValueError as error:
+                st.error(str(error))
+            else:
+                st.success("Batch decision recorded.")
+    history = store.history(plan)
+    if history:
+        st.dataframe(pd.DataFrame(history), hide_index=True, width="stretch")
+    if history and history[0]["decision"] == "Approve" and plan.changed:
+        st.download_button(
+            "Download approved price changes", lambda: store.approved_csv(plan),
+            file_name=f"approved-prices-{plan_id[:12]}.csv", mime="text/csv",
+        )
+    else:
+        st.caption("Approve this batch to enable the price-change export.")
+
+
+def portfolio_workspace() -> None:
+    st.subheader("Portfolio pricing")
+    st.write("Choose a price for each SKU-store while protecting total volume and limiting changes.")
+    upload = st.file_uploader("Portfolio input CSV", type=["csv"])
+    st.download_button(
+        "Download portfolio template", SAMPLE_PORTFOLIO.read_bytes(),
+        file_name="portfolio-template.csv", mime="text/csv",
+    )
+    if upload is None:
+        st.caption("Using the synthetic UK portfolio.")
+    store = ReviewStore(Path(os.environ.get(
+        "PRICING_REVIEW_DB", str(FIXTURES.parent / "data/processed/portfolio_reviews.sqlite3")
+    )))
+    try:
+        products = read_portfolio(read_text(upload, SAMPLE_PORTFOLIO))
+        left, right = st.columns(2)
+        max_changes = left.number_input(
+            "Maximum price changes", min_value=0, max_value=len(products), value=min(2, len(products)),
+        )
+        retention = right.number_input(
+            "Minimum expected volume retained (%)", min_value=0.0, max_value=100.0, value=97.0, step=1.0,
+        )
+        plan = optimise_portfolio(
+            products, max_changes=max_changes, minimum_volume_ratio=Decimal(str(retention)) / 100,
+        )
+        if plan is None:
+            st.warning("No batch satisfies the SKU rules, volume floor, change cap, and contribution requirement.")
+        else:
+            currency = products[0].currency
+            current_volume, current_profit = plan.totals("current")
+            new_volume, new_profit = plan.totals("selected")
+            volume_share = f"{new_volume / current_volume:.1%}" if current_volume else "Unavailable"
+            profit, volume, changes = st.columns(3)
+            profit.metric("Weekly contribution", f"{currency} {new_profit:,.2f}",
+                          f"{new_profit - current_profit:+,.2f}", border=True)
+            volume.metric("Weekly units", f"{new_volume:,.2f}", volume_share, delta_color="off", border=True)
+            changes.metric("Price changes", f"{len(plan.changed)} / {max_changes}", border=True)
+            st.dataframe(pd.DataFrame([{
+                "SKU": item.product.sku, "Store": item.product.store,
+                "Price basis": item.product.price_basis,
+                "Current price": float(item.current.price), "Selected price": float(item.selected.price),
+                "Units": hundredths(item.selected.expected_units) / 100,
+                "Contribution change": (
+                    hundredths(item.selected.contribution_profit) - hundredths(item.current.contribution_profit)
+                ) / 100,
+            } for item in plan.decisions]), hide_index=True, width="stretch")
+            st.caption("Each SKU's demand estimate uses its own price. Shared rules apply across the portfolio.")
+            portfolio_review(plan, store)
+    except (OSError, ValueError, DecimalException) as error:
+        st.error(str(error) if isinstance(error, ValueError) else "Could not read or solve the portfolio.")
+    except sqlite3.Error:
+        st.error("Could not access the local portfolio review database.")
+
+    with st.expander("Recent audit history"):
+        try:
+            records = store.recent()
+            if records:
+                st.dataframe(pd.DataFrame(records), hide_index=True, width="stretch")
+                review_id = st.selectbox("Review record", [record["id"] for record in records])
+                st.download_button(
+                    "Download reviewed inputs and result", store.snapshot_for_review(review_id),
+                    file_name=f"portfolio-review-{review_id}.json", mime="application/json",
+                )
+            else:
+                st.caption("Saved batch decisions will appear here.")
+        except (sqlite3.Error, OSError) as error:
+            st.error(f"Could not load audit history. ({type(error).__name__})")
+
+
+def pilot_workspace() -> None:
+    st.subheader("Controlled pricing pilot")
+    st.write("Assign stores to treatment and holdout groups, then compare changes in weekly outcomes.")
+    mode = st.radio("Pilot plan", ["Synthetic UK example", "Design a pilot", "Load a saved plan"], horizontal=True)
+    try:
+        if mode == "Design a pilot":
+            stores = st.text_area("Store IDs", placeholder="One store ID per line")
+            first, second, third = st.columns(3)
+            start = first.date_input("First treatment week", value=None)
+            baseline = second.number_input("Baseline weeks", min_value=2, max_value=26, value=4)
+            followup = third.number_input("Follow-up weeks", min_value=2, max_value=26, value=4)
+            seed = first.number_input("Assignment seed", min_value=0, max_value=10**9, value=24)
+            currency = second.selectbox("Pilot currency", CURRENCIES)
+            if not stores.strip() or start is None:
+                st.caption("Enter six or more store IDs and the first treatment week to generate a pilot plan.")
+                return
+            plan = design_pilot(
+                [store.strip() for store in stores.splitlines() if store.strip()],
+                start, baseline, followup, currency, seed,
+            )
+        elif mode == "Load a saved plan":
+            assignment = st.file_uploader("Saved pilot plan (JSON)", type=["json"])
+            if assignment is None:
+                return
+            plan = read_plan(assignment.getvalue().decode("utf-8-sig"))
+        else:
+            plan = read_plan((FIXTURES / "pilot_uk_plan.json").read_text(encoding="utf-8"))
+            st.caption("The stores, assignments, and outcome values are synthetic.")
+
+        st.dataframe(pd.DataFrame([
+            {"Store": store, "Group": group} for store, group in sorted(plan.assignments.items())
+        ]), hide_index=True, width="stretch", height=200)
+        st.caption(f"First treatment week {plan.start:%d %b %Y} · "
+                   f"{plan.baseline_weeks} baseline weeks · {plan.followup_weeks} follow-up weeks")
+        one, two = st.columns(2)
+        one.download_button("Download pilot plan", plan_json(plan), file_name="pilot-plan.json", mime="application/json")
+        two.download_button("Download outcomes template", outcome_template(plan),
+                            file_name="pilot-outcomes-template.csv", mime="text/csv")
+        outcomes = st.file_uploader("Completed store-week outcomes CSV", type=["csv"])
+        if outcomes is None and mode != "Synthetic UK example":
+            return
+        with st.expander("Outcome guardrails", expanded=True):
+            guard_units, guard_stock = st.columns(2)
+            max_units_loss = guard_units.number_input(
+                "Maximum units loss per store-week", min_value=0.0, value=5.0, step=1.0,
+            )
+            max_stock_loss = guard_stock.number_input(
+                "Maximum in-stock rate drop (percentage points)", min_value=0.0, max_value=100.0,
+                value=2.0, step=0.5,
+            )
+        report = evaluate_pilot(plan, read_text(outcomes, FIXTURES / "pilot_uk_outcomes.csv"))
+        effect = report["incremental"]
+        st.subheader("Results against the holdout")
+        profit, units, stock = st.columns(3)
+        contribution = effect["contribution_profit"]
+        profit.metric("Contribution per store-week", f"{plan.currency} {contribution:+,.2f}", border=True)
+        units.metric("Units per store-week", f"{effect['units']:+,.2f}", border=True)
+        stock.metric("In-stock rate", f"{effect['in_stock_rate'] * 100:+.2f} pp", border=True)
+        interval = report["profit_95pct_interval"]
+        if interval is not None:
+            st.caption(
+                f"Contribution 95% interval · {plan.currency} {interval[0]:,.2f} to {interval[1]:,.2f} per store-week"
+            )
+        else:
+            st.caption("The contribution interval is unavailable because changes did not vary within either group.")
+        failed = []
+        if effect["units"] < -max_units_loss:
+            failed.append("units")
+        if effect["in_stock_rate"] * 100 < -max_stock_loss:
+            failed.append("in-stock rate")
+        if failed:
+            st.warning(f"Point estimates breach the following guardrails: {', '.join(failed)}.")
+        else:
+            st.info("Point estimates meet the unit and in-stock guardrails.")
+        st.caption(f"{report['treatment_stores']} treatment stores · {report['holdout_stores']} holdout stores. "
+                   "Each effect compares the groups' average change from the baseline to the follow-up.")
+    except (OSError, ValueError, OverflowError) as error:
+        st.error(str(error))

@@ -19,7 +19,7 @@ The UK example is available immediately. It uses synthetic GBP inputs and an ill
 2. Enter candidate prices and set the maximum change and minimum contribution margin. Optionally add a price floor, a ceiling, allowed endings, or a weekly inventory limit.
 3. Compare expected units, revenue excluding tax, and contribution profit. Use **Download scenarios** to export the comparison to CSV.
 4. Check how the proposed price performs when elasticity and unit cost vary. The range comes from rerunning both the current and tested prices at the input extremes. It is a sensitivity range and carries no probability of realised profit.
-5. Save a review decision with an optional note. A saved decision applies to the exact inputs reviewed and is kept in the browser session. A persistent approval history and approved-price export are planned for the portfolio milestone.
+5. Save a review decision with an optional note. A saved decision applies to the exact inputs reviewed and is kept in the browser session. Use the [Portfolio tab](portfolio-pilot.md) for persistent batch approval history and approved-price exports.
 
 The engine recommends a feasible price with the highest expected contribution, gives the current price priority in a tie, and withholds a recommendation when no feasible price matches or improves on current contribution. Rule checks also cover the current price. When costs are unavailable, the dashboard shows expected units and revenue and withholds profit figures and the recommendation.
 

@@ -10,6 +10,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from pricing.business_ui import pilot_workspace, portfolio_workspace
 from pricing.engine import PricingInputs, Scenario, display_amount, evaluate, recommend
 from pricing.sensitivity import stress_price
 
@@ -327,8 +328,14 @@ def model_evidence() -> None:
 
 st.title("Pricing Decision Lab")
 st.write("Compare weekly price changes before committing to them.")
-simulator, evidence = st.tabs(["Price simulator", "Model evidence"])
+simulator, evidence, portfolio, pilot = st.tabs([
+    "Price simulator", "Model evidence", "Portfolio", "Controlled pilot",
+])
 with simulator:
     pricing_workspace()
 with evidence:
     model_evidence()
+with portfolio:
+    portfolio_workspace()
+with pilot:
+    pilot_workspace()

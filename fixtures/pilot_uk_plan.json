@@ -1,0 +1,16 @@
+{
+  "assignments": {
+    "UK-01": "Treatment",
+    "UK-02": "Holdout",
+    "UK-03": "Treatment",
+    "UK-04": "Treatment",
+    "UK-05": "Holdout",
+    "UK-06": "Treatment",
+    "UK-07": "Holdout",
+    "UK-08": "Holdout"
+  },
+  "baseline_weeks": 4,
+  "currency": "GBP",
+  "followup_weeks": 4,
+  "start": "2026-09-07"
+}

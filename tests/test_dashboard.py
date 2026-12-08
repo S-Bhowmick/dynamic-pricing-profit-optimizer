@@ -1,4 +1,7 @@
+import os
+import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
@@ -8,6 +11,11 @@ DASHBOARD = Path(__file__).resolve().parents[1] / "dashboard.py"
 
 class DashboardTests(unittest.TestCase):
     def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        settings = patch.dict(os.environ, {"PRICING_REVIEW_DB": str(Path(directory.name) / "reviews.sqlite3")})
+        settings.start()
+        self.addCleanup(settings.stop)
         self.app = AppTest.from_file(str(DASHBOARD), default_timeout=15).run()
         self.assertFalse(self.app.exception)
 
@@ -28,7 +36,7 @@ class DashboardTests(unittest.TestCase):
         self.assertFalse(self.app.exception)
         self.assertEqual(self.metric("Current price"), "£12.00")
         self.assertEqual(self.metric("Weekly contribution"), "Unavailable")
-        self.assertFalse(self.app.button)
+        self.assertNotIn("Save review", [button.label for button in self.app.button])
 
     def test_invalid_price_is_reported_and_can_be_corrected(self):
         self.app.text_input(key="uk_candidates").set_value("bad price").run()

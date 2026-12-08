@@ -1,0 +1,35 @@
+# Portfolio pricing and controlled pilots
+
+Run the [dashboard](dashboard.md) and choose **Portfolio** or **Controlled pilot**. Both tabs include synthetic UK examples. The portfolio uses a GBP product catalogue and configurable tax treatment. The pilot uses eight synthetic stores assigned to treatment or holdout.
+
+## Build a portfolio batch
+
+Download the CSV template, enter one row per SKU-store, and upload it. A batch uses one currency and accepts up to 200 SKU-store rows and 30 candidate prices per row.
+
+| Field | Meaning |
+|---|---|
+| `sku`, `store`, `currency` | Unique SKU-store pair and a supported ISO currency code. |
+| `price_basis`, `current_price`, `candidate_prices` | Enter `inclusive` or `exclusive`, the current price, and alternatives separated by `\|`. Candidate and current prices use the same basis. Blank candidates allow the current price only. |
+| `weekly_units`, `elasticity`, `unit_cost` | Expected units at the current price, a nonpositive price elasticity, and per-unit variable cost. Include relevant fees in the cost. |
+| `tax_rate`, `minimum_margin`, `maximum_price_change` | Rates as decimal fractions. For example, `0.20` is 20%. Tax is removed from revenue when prices are entered tax-inclusive. |
+| `available_units`, `minimum_price`, `maximum_price`, `price_endings` | Optional availability cap and per-SKU price rules. Use two-digit endings separated by `\|`, for example `49\|99`. |
+
+Set the maximum number of changes and the minimum share of baseline volume to retain. The solver selects one eligible price for each SKU-store and maximises total expected contribution. It enforces the two shared constraints and requires total contribution to match or exceed the current-price baseline. At equal profit it favours fewer price changes. It evaluates contribution to the nearest minor currency unit and volume to the nearest hundredth of a unit per SKU before summing. It withholds a plan if the constraints are infeasible or optimality cannot be verified within the solve window.
+
+The default batch selects two changes, coffee at £11.50 and oats at £4.20. Estimated volume is 495.65 units against a 510-unit baseline, and estimated contribution increases from £1,732.75 to £1,754.82. These are scenario outputs. Demand responds to each SKU's own price in this model. A category pilot should use an outcome scope that includes relevant substitutes so the measured result can capture switching within that scope.
+
+## Approve and export
+
+Enter a reviewer name and save **Approve**, **Hold**, or **Decline**. The local SQLite history stores each decision with the UTC timestamp and the exact assumptions, constraints, and selected prices. **Recent audit history** exposes the latest 25 recorded decisions and lets you download their snapshots.
+
+The export contains changed SKU-store rows only, with old and new prices, currency, tax rate, and price basis. It checks that the exact plan's latest decision is Approve when downloaded. A later Hold or Decline blocks new exports of that plan. Previously downloaded CSV files can still be used, so reconcile any exported files with the latest decision before loading them into a pricing system.
+
+The review database defaults to `data/processed/portfolio_reviews.sqlite3`. Set `PRICING_REVIEW_DB` to use a different local database or persistent volume. Use the app in a trusted workspace because all users who can open a given dashboard instance can see its audit history. Reviewer names are entered by users.
+
+## Design and measure a pilot
+
+1. Fix the participating stores, treatment week, baseline and follow-up windows, outcome scope, and guardrails before rollout. Enter store IDs and a seed to generate a reproducible assignment with at least three stores per group. Download and retain the plan. Apply the reviewed pricing policy to treatment stores and keep the existing policy in holdout stores for the planned window.
+2. Download the outcome CSV template. Fill every assigned store-week using the same product scope and accounting rules. Record contribution profit net of sales tax and variable costs, units sold, and an in-stock rate from 0 to 1. Confirm treatment adherence, overlapping promotions, and potential spillovers before interpreting results.
+3. Reload the saved plan and upload outcomes. The analysis averages baseline and follow-up weeks within each store, then subtracts the holdout group's average change from the treatment group's average change. It reports effects per store-week, an approximate Welch 95% interval for contribution using stores as the unit of inference, and point-estimate checks for units and in-stock rate.
+
+The synthetic demo shows +£77.19 contribution per store-week (95% interval £47.33 to £107.05), −5.50 units, and −0.46 percentage points in stock. It breaches the default unit guardrail of a maximum loss of five units per store-week. The example exercises the workflow. For a live decision, size the pilot for the smallest effect worth detecting and review the guardrails alongside the uncertainty interval.

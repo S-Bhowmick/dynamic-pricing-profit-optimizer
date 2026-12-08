@@ -27,7 +27,7 @@ python -m pip install -r requirements-dashboard.txt
 python -m streamlit run dashboard.py
 ```
 
-The UK example opens with illustrative inputs. See the [dashboard guide](docs/dashboard.md) for market settings, pricing rules, and the review workflow.
+The UK example opens with illustrative inputs. See the [dashboard guide](docs/dashboard.md) for market settings and scenario review, and the [portfolio and pilot guide](docs/portfolio-pilot.md) for batch approvals, exports, and holdout measurement.
 
 ## Run locally
 
@@ -57,16 +57,17 @@ The [data pipeline guide](docs/m5-data.md) covers the M5 sales and price panel. 
 2. **Kaggle M5 data pipeline.** Joins historical sales, calendar events, and weekly selling prices. The CLI reports price coverage and keeps raw downloads out of Git via the default data paths. [Kaggle M5 data](https://www.kaggle.com/competitions/m5-forecasting-accuracy/data)
 3. **Demand and elasticity models.** Compares seasonal and gradient-boosted forecasts using rolling validation and reports historical price support and observational elasticity. M5 profit simulations will require illustrative costs because the dataset lacks verified unit costs.
 4. **Business dashboard.** Compares price scenarios and sensitivity cases, supports UK and custom market settings, and records session-level reviews.
-5. **Pilot and portfolio optimization.** Add approval exports, combined pricing constraints, and a framework for measuring incremental profit in a controlled pilot.
+5. **Pilot and portfolio optimization.** Selects batches under shared constraints, records approval history, exports approved price changes, and measures pilot outcomes against a holdout.
 
 ## Repository structure
 
 | Path | Purpose |
 |---|---|
 | `dashboard.py` | Streamlit price simulator and evidence review |
-| `pricing/` | Scenario engine, data ingestion, and weekly demand models |
+| `pricing/` | Scenario engine, M5 ingestion, demand models, portfolio optimizer, and pilot analysis |
 | `docs/m5-data.md` | Data acquisition, panel structure, and validation |
 | `docs/demand-models.md` | Forecast backtesting and elasticity results |
+| `docs/portfolio-pilot.md` | Portfolio inputs, approval history, and pilot measurement |
 | `fixtures/uk_demo.json` | Reproducible synthetic UK pricing inputs |
 | `tests/` | Checks for demand response, VAT, pricing rules, and M5 joins |
 | `.github/workflows/ci.yml` | Automated tests and demo smoke check |

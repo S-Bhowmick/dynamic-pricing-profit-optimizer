@@ -1,0 +1,5 @@
+sku,store,currency,price_basis,current_price,weekly_units,elasticity,unit_cost,tax_rate,minimum_margin,maximum_price_change,candidate_prices,available_units,minimum_price,maximum_price,price_endings
+TEA-250,London,GBP,inclusive,12.00,100,-1.5,5.00,0.20,0.45,0.10,11.40|12.60|13.20,120,,,
+OATS-1KG,London,GBP,inclusive,4.00,190,-1.1,1.65,0,0.48,0.10,3.80|4.20|4.40,210,,,
+COFFEE-500,Leeds,GBP,inclusive,11.00,85,-1.2,4.00,0,0.50,0.10,10.50|11.50|12.10,100,,,
+BISCUIT-300,Leeds,GBP,inclusive,3.50,135,-1.7,1.50,0.20,0.35,0.10,3.20|3.65|3.85,140,,,
