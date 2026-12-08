@@ -13,6 +13,7 @@ from scipy.stats import ttest_ind
 
 from pricing.portfolio import CURRENCIES, IDENTIFIER
 
+MAX_STORES = 200
 METRICS = ("contribution_profit", "units", "in_stock_rate")
 
 
@@ -41,8 +42,8 @@ def design_pilot(
 
 def validate_plan(plan: PilotPlan) -> PilotPlan:
     assignments = plan.assignments
-    if not isinstance(assignments, dict) or not 6 <= len(assignments) <= 200:
-        raise ValueError("Use 6 to 200 distinct stores in the pilot.")
+    if not isinstance(assignments, dict) or not 6 <= len(assignments) <= MAX_STORES:
+        raise ValueError(f"Use 6 to {MAX_STORES} distinct stores in the pilot.")
     if any(not IDENTIFIER.fullmatch(store) for store in assignments):
         raise ValueError("Each store ID must start with a letter or a number.")
     if set(assignments.values()) != {"Treatment", "Holdout"} or any(
