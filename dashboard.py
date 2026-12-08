@@ -344,4 +344,4 @@ with pilot:
     pilot_workspace()
 with monitoring:
     monitoring_workspace()
-    price_check_workspace()
+    price_check_workspace(access)

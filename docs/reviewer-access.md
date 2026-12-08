@@ -5,7 +5,7 @@ The local demo accepts a typed reviewer name. For a shared pilot workspace, use 
 | Role | Access |
 |---|---|
 | Viewer | Open the dashboard, run pricing and pilot scenarios, and download analysis and templates. |
-| Reviewer | Viewer access plus batch approvals, approved-price exports, and audit records and snapshots. |
+| Reviewer | Viewer access plus batch approvals, approved-price and rollback exports, and audit records and snapshots. |
 
 ## Configure a pilot workspace
 
@@ -30,6 +30,6 @@ export PRICING_OIDC_ROLES='{"viewer-subject":"viewer","reviewer-subject":"review
 python -m streamlit run dashboard.py
 ```
 
-Restart the app when deploying changes to its role assignments. Sign in with each configured role before loading retailer data and verify the expected controls. Sessions with expired identity tokens require a new sign-in. The app rechecks identity expiry and role for portfolio decisions and audit or approved-price downloads.
+Restart the app when deploying changes to its role assignments. Sign in with each configured role before loading retailer data and verify the expected controls. Sessions with expired identity tokens require a new sign-in. The app rechecks identity expiry and role for portfolio decisions and audit, approved-price, or rollback downloads.
 
 Authenticated batch decisions use an `oidc:` identifier derived from the verified issuer and subject. Keep the issuer stable between deployments and maintain your account-to-subject mapping for audit use. Existing local records retain their original reviewer names.

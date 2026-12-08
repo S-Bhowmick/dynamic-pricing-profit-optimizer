@@ -7,9 +7,10 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from pricing.access import Access, require_reviewer
 from pricing.engine import display_amount
 from pricing.monitoring import Comparison, Guardrails, Performance, monitor, read_store_weeks
-from pricing.price_checks import applied_template, read_prices, reconcile_prices
+from pricing.price_checks import applied_template, read_prices, reconcile_prices, rollback_candidates
 
 SAMPLE = Path(__file__).resolve().parents[1] / "fixtures/monitoring_uk.csv"
 
@@ -154,7 +155,7 @@ def monitoring_workspace() -> None:
     trends(report.weekly, currency)
 
 
-def price_check_workspace() -> None:
+def price_check_workspace(access: Access) -> None:
     with st.expander("Check applied prices"):
         st.write("Compare an approved price export with a snapshot from the same rollout and sales channel.")
         approved_file = st.file_uploader("Approved price changes CSV", type=["csv"])
@@ -196,3 +197,22 @@ def price_check_workspace() -> None:
             "Download price reconciliation", table.to_csv(index=False),
             file_name="price-reconciliation.csv", mime="text/csv",
         )
+
+        if access.role == "reviewer":
+            st.markdown("**Rollback candidates**")
+            candidates = rollback_candidates(approved, applied)
+            if not candidates:
+                st.caption("The supplied catalogue has no exact matches eligible for rollback.")
+                return
+            rollback = pd.DataFrame(candidates)
+            st.dataframe(rollback, hide_index=True, width="stretch")
+            st.caption("Check the expected current price and price settings against a fresh catalogue before applying the previous price.")
+
+            def download_rollback() -> str:
+                require_reviewer(access)
+                return rollback.to_csv(index=False)
+
+            st.download_button(
+                "Download rollback candidates", download_rollback,
+                file_name="rollback-candidates.csv", mime="text/csv",
+            )

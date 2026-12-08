@@ -34,3 +34,8 @@ In **Monitoring → Check applied prices**, upload an approved price-change expo
 Record the catalogue selling price as `applied_price` with its currency, tax rate as a decimal fraction, and `inclusive` or `exclusive` price basis. Compare the results by SKU-store. Amounts are compared only where currency, price basis, and tax rate match. Rows outside the approved batch are listed for reference. An entire catalogue can include these rows legitimately.
 
 Download the reconciliation CSV to review missing and mismatched prices with the rollout team. The tool compares the two files supplied. For a pilot, retain dated catalogue snapshots and confirm the snapshots represent the prices customers were offered.
+
+
+### Prepare a rollback
+
+Reviewers can download a rollback candidate file after reconciliation. It includes rows where the applied snapshot exactly matches the approved price and settings. Each row contains the previous selling price and the expected current price. Use a fresh snapshot from the same market and channel before applying a rollback. Confirm that the current amount, currency, tax basis, and tax rate still match the candidate. The export is a review aid for your pricing team. Apply any approved rollback through your own pricing system.
