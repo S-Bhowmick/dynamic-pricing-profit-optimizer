@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!requirements-dashboard.txt
+!dashboard.py
+!pricing/
+!pricing/*.py
+!fixtures/
+!fixtures/*.json
+!fixtures/*.csv
+!.streamlit/
+!.streamlit/config.toml
