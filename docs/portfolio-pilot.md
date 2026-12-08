@@ -40,3 +40,16 @@ For example, an effect of £50 with a £100 standard deviation at 80% target pow
 4. Reload the saved plan and upload outcomes. The analysis averages baseline and follow-up weeks within each store, then subtracts the holdout group's average change from the treatment group's average change. It reports effects per store-week, an approximate Welch 95% interval for contribution using stores as the unit of inference, and checks the point estimates against the contribution target and guardrails in the saved plan. The analysis does not offer threshold editing. Older plans are still readable and show effect estimates without a criteria assessment.
 
 The synthetic demo shows +£77.19 contribution per store-week (95% interval £47.33 to £107.05), −5.50 units, and −0.46 percentage points in stock. It breaches the default unit guardrail of a maximum loss of five units per store-week. The example exercises the workflow. For a live decision, size the pilot for the smallest effect worth detecting and review the guardrails alongside the uncertainty interval.
+
+
+## Keep a review record
+
+After analysis, use **Download pilot results** to save the plan, outcome estimates, contribution interval, baseline comparison, and criteria assessment together. The JSON includes a schema version and a SHA-256 fingerprint of the CSV text after normalising line endings and removing an optional byte-order mark. Keep the original CSV with the export in your team's data store. The report includes store assignments and summary outcomes, so use storage appropriate for your pilot data.
+
+To reproduce a result from the saved plan and CSV, run:
+
+```sh
+python -m pricing.pilot_report fixtures/pilot_uk_plan.json fixtures/pilot_uk_outcomes.csv
+```
+
+Use your own plan and outcome paths for a live pilot. Compare the fingerprint in the regenerated report with the review copy to confirm that the same CSV text was used.

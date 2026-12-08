@@ -10,10 +10,11 @@ import streamlit as st
 
 from pricing.access import Access, require_reviewer
 from pricing.pilot import (
-    MAX_STORES, PilotCriteria, design_pilot, evaluate_baseline, evaluate_pilot,
+    MAX_STORES, PilotCriteria, design_pilot, evaluate_baseline,
     outcome_template, plan_json, read_plan,
 )
 from pricing.pilot_power import plan_sample_size
+from pricing.pilot_report import build_report, report_json
 from pricing.portfolio import CURRENCIES, PortfolioPlan, fingerprint, hundredths, inspect_portfolio, optimise_portfolio
 from pricing.reviews import DECISIONS, ReviewStore
 
@@ -281,7 +282,8 @@ def pilot_workspace() -> None:
         outcomes = st.file_uploader("Completed store-week outcomes CSV", type=["csv"])
         if outcomes is None and mode != "Synthetic UK example":
             return
-        report = evaluate_pilot(plan, read_text(outcomes, FIXTURES / "pilot_uk_outcomes.csv"))
+        record = build_report(plan, read_text(outcomes, FIXTURES / "pilot_uk_outcomes.csv"))
+        report = record["analysis"]
         effect = report["incremental"]
         st.subheader("Results against the holdout")
         profit, units, stock = st.columns(3)
@@ -305,5 +307,9 @@ def pilot_workspace() -> None:
             show_baseline_balance(report["baseline_balance"], plan.currency)
         st.caption(f"{report['treatment_stores']} treatment stores · {report['holdout_stores']} holdout stores. "
                    "Each effect compares the groups' average change from the baseline to the follow-up.")
+        st.download_button(
+            "Download pilot results", report_json(record),
+            file_name="pilot-results.json", mime="application/json",
+        )
     except (OSError, ValueError, OverflowError) as error:
         st.error(str(error))
