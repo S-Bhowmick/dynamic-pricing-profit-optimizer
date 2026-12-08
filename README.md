@@ -39,8 +39,10 @@ Copy the example JSON to explore a different scenario. Use decimal strings for p
 
 ## Data and roadmap
 
+Milestone 2 adds a reproducible daily M5 sales and price panel. See the [data pipeline guide](docs/m5-data.md) for download instructions, the output schema, and coverage checks.
+
 1. **Pricing simulator.** A reproducible synthetic UK example, rule checks, tests, and a GitHub Actions workflow.
-2. **Kaggle M5 data pipeline.** Join historical sales, calendar events, and weekly selling prices. Document download steps, validation checks, and the analysis subset. Keep raw downloads out of Git. [Kaggle M5 data](https://www.kaggle.com/competitions/m5-forecasting-accuracy/data)
+2. **Kaggle M5 data pipeline.** Joins historical sales, calendar events, and weekly selling prices. The CLI reports price coverage and keeps raw downloads out of Git via the default data paths. [Kaggle M5 data](https://www.kaggle.com/competitions/m5-forecasting-accuracy/data)
 3. **Demand and elasticity models.** Compare seasonal and machine-learning forecasts using rolling validation. Document support for candidate prices and the limits of observational price estimates. M5 profit simulations will require illustrative costs because the dataset lacks verified unit costs.
 4. **Business dashboard.** Add scenario comparisons, uncertainty, market settings, and a recommendation review workflow.
 5. **Pilot and portfolio optimization.** Add approval exports, combined pricing constraints, and a framework for measuring incremental profit in a controlled pilot.
@@ -49,7 +51,8 @@ Copy the example JSON to explore a different scenario. Use decimal strings for p
 
 | Path | Purpose |
 |---|---|
-| `pricing/` | Scenario engine and command-line interface |
+| `pricing/` | Scenario engine, command-line interface, and M5 ingestion |
+| `docs/m5-data.md` | Data acquisition, panel structure, and validation |
 | `fixtures/uk_demo.json` | Reproducible synthetic UK pricing inputs |
-| `tests/` | Checks for demand response, VAT, margin and pricing rules |
+| `tests/` | Checks for demand response, VAT, pricing rules, and M5 joins |
 | `.github/workflows/ci.yml` | Automated tests and demo smoke check |
