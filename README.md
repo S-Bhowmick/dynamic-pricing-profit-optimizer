@@ -1,4 +1,4 @@
-# Project 02 — Dynamic Pricing & Profit Optimization Engine
+# Dynamic Pricing & Profit Optimization Engine
 
 ## Business problem
 
