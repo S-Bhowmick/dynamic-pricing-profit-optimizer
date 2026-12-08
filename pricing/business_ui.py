@@ -9,7 +9,8 @@ import pandas as pd
 import streamlit as st
 
 from pricing.access import Access, require_reviewer
-from pricing.pilot import design_pilot, evaluate_pilot, outcome_template, plan_json, read_plan
+from pricing.pilot import MAX_STORES, design_pilot, evaluate_pilot, outcome_template, plan_json, read_plan
+from pricing.pilot_power import plan_sample_size
 from pricing.portfolio import CURRENCIES, PortfolioPlan, fingerprint, hundredths, inspect_portfolio, optimise_portfolio
 from pricing.reviews import DECISIONS, ReviewStore
 
@@ -147,9 +148,37 @@ def portfolio_workspace(access: Access) -> None:
             st.error(f"Could not load audit history. ({type(error).__name__})")
 
 
+def pilot_sample_size() -> None:
+    with st.expander("Plan sample size"):
+        st.caption("Estimate the store count for a balanced treatment and holdout pilot.")
+        left, middle, right = st.columns(3)
+        effect = left.number_input("Minimum worthwhile profit change", min_value=.01, value=50.0,
+                                   help="Contribution change per store-week in the pilot currency.")
+        spread = middle.number_input("Store-level standard deviation", min_value=.01, value=100.0,
+                                     help="Variation across stores in their pre-to-post changes in weekly contribution.")
+        available = right.number_input("Available stores", min_value=0, max_value=MAX_STORES, value=8)
+        power = left.slider("Target power (%)", min_value=50, max_value=99, value=80)
+        alpha = middle.slider("Significance level (%)", min_value=1, max_value=10, value=5)
+        attrition = right.slider("Expected store dropout (%)", min_value=0, max_value=50, value=10)
+        size = plan_sample_size(effect=effect, store_sd=spread, available_stores=available,
+                                target_power=power / 100, alpha=alpha / 100, attrition=attrition / 100)
+        left, middle, right = st.columns(3)
+        left.metric("Stores to analyse", f"{2 * size.analysed_per_arm:,}" if size.analysed_per_arm else "Over limit")
+        middle.metric("Stores to recruit", f"{2 * size.recruit_per_arm:,}" if size.recruit_per_arm else "Over limit")
+        right.metric("Power with available stores",
+                     f"{size.estimated_power:.1%}" if size.estimated_power is not None else "Unavailable")
+        if not size.recruit_per_arm or 2 * size.recruit_per_arm > MAX_STORES:
+            st.warning(f"The target design exceeds the planner's {MAX_STORES}-store limit.")
+        elif 2 * size.recruit_per_arm > available:
+            st.info(f"The design needs {2 * size.recruit_per_arm - available} more stores under these assumptions.")
+        st.caption("Totals cover both groups. This estimate assumes independent stores, comparable variance "
+                   "across groups, and a two-sided test. The defaults are illustrative.")
+
+
 def pilot_workspace() -> None:
     st.subheader("Controlled pricing pilot")
     st.write("Assign stores to treatment and holdout groups, then compare changes in weekly outcomes.")
+    pilot_sample_size()
     mode = st.radio("Pilot plan", ["Synthetic UK example", "Design a pilot", "Load a saved plan"], horizontal=True)
     try:
         if mode == "Design a pilot":
