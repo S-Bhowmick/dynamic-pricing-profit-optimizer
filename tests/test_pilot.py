@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
-from pricing.pilot import PilotCriteria, design_pilot, evaluate_pilot, plan_json, read_plan
+from pricing.pilot import PilotCriteria, design_pilot, evaluate_baseline, evaluate_pilot, outcome_template, plan_json, read_plan
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -50,6 +50,31 @@ class PilotTests(unittest.TestCase):
         del raw["criteria"]["maximum_units_loss"]
         with self.assertRaisesRegex(ValueError, "all three pilot criteria"):
             read_plan(json.dumps(raw))
+
+    def test_baseline_only_matches_full_pilot_balance(self):
+        header, *data = self.outcomes.splitlines()
+        baseline = [row for row in data if row.split(",")[1] < self.plan.start.isoformat()]
+        result = evaluate_baseline(self.plan, "\n".join([header, *baseline]))
+        self.assertEqual(result, evaluate_pilot(self.plan, self.outcomes)["baseline_balance"])
+        profit = result["contribution_profit"]
+        self.assertAlmostEqual(profit["difference"], profit["treatment_mean"] - profit["holdout_mean"])
+        self.assertIsNotNone(profit["standardised_difference"])
+        self.assertEqual(len(outcome_template(self.plan, baseline_only=True).splitlines()), 33)
+        with self.assertRaisesRegex(ValueError, "Missing 1"):
+            evaluate_baseline(self.plan, "\n".join([header, *baseline[:-1]]))
+        with self.assertRaisesRegex(ValueError, "unexpected"):
+            evaluate_baseline(self.plan, self.outcomes)
+
+    def test_constant_within_arm_has_no_standardised_difference(self):
+        template = outcome_template(self.plan, baseline_only=True).splitlines()
+        outcomes = [template[0]]
+        for row in template[1:]:
+            store, week, *_ = row.split(",")
+            profit = 10 if self.plan.assignments[store] == "Treatment" else 20
+            outcomes.append(f"{store},{week},{profit},5,1")
+        result = evaluate_baseline(self.plan, "\n".join(outcomes))
+        self.assertEqual(result["contribution_profit"]["difference"], -10.0)
+        self.assertIsNone(result["contribution_profit"]["standardised_difference"])
 
     def test_rejects_incomplete_and_duplicate_outcomes(self):
         with self.assertRaisesRegex(ValueError, "Missing 1"):

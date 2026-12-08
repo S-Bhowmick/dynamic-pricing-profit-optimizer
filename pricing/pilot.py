@@ -102,26 +102,28 @@ def pilot_weeks(plan: PilotPlan) -> list[date]:
     ]
 
 
-def outcome_template(plan: PilotPlan) -> str:
+def outcome_template(plan: PilotPlan, *, baseline_only: bool = False) -> str:
+    weeks = pilot_weeks(plan)
+    if baseline_only:
+        weeks = weeks[:plan.baseline_weeks]
     output = io.StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow(("store", "week_start", *METRICS))
     writer.writerows(
-        (store, week, "", "", "") for store in sorted(plan.assignments) for week in pilot_weeks(plan)
+        (store, week, "", "", "") for store in sorted(plan.assignments) for week in weeks
     )
     return output.getvalue()
 
 
-def evaluate_pilot(plan: PilotPlan, text: str) -> dict:
-    """Compare mean pre-to-post changes across stores, with a store-level Welch interval."""
-    validate_plan(plan)
+def _read_outcomes(
+    plan: PilotPlan, text: str, weeks: list[date],
+) -> dict[tuple[str, date], tuple[float, ...]]:
     reader = csv.DictReader(io.StringIO(text.strip().lstrip("\ufeff")))
     required = {"store", "week_start", *METRICS}
     if not required.issubset(reader.fieldnames or ()):
         raise ValueError("Use the pilot outcomes template with all required columns.")
     if len(set(reader.fieldnames)) != len(reader.fieldnames):
         raise ValueError("Pilot outcome columns must be unique.")
-    weeks = pilot_weeks(plan)
     expected = {(store, week) for store in plan.assignments for week in weeks}
     rows = {}
     for number, row in enumerate(reader, start=2):
@@ -139,13 +141,59 @@ def evaluate_pilot(plan: PilotPlan, text: str) -> dict:
     if len(rows) != len(expected):
         raise ValueError(f"Missing {len(expected) - len(rows)} store-week rows from the plan.")
 
-    changes = {"Treatment": [], "Holdout": []}
+    return rows
+
+
+def _store_means(
+    plan: PilotPlan, rows: dict[tuple[str, date], tuple[float, ...]], weeks: list[date],
+) -> dict[str, np.ndarray]:
+    groups = {"Treatment": [], "Holdout": []}
     for store, arm in plan.assignments.items():
-        values = np.array([rows[store, week] for week in weeks])
-        change = values[plan.baseline_weeks:].mean(axis=0) - values[:plan.baseline_weeks].mean(axis=0)
-        changes[arm].append(change)
-    treatment = np.array(changes["Treatment"])
-    holdout = np.array(changes["Holdout"])
+        groups[arm].append(np.mean([rows[store, week] for week in weeks], axis=0))
+    return {arm: np.array(values) for arm, values in groups.items()}
+
+
+def _balance(groups: dict[str, np.ndarray]) -> dict:
+    treatment = groups["Treatment"]
+    holdout = groups["Holdout"]
+    treatment_mean = treatment.mean(axis=0)
+    holdout_mean = holdout.mean(axis=0)
+    differences = treatment_mean - holdout_mean
+    degrees_t, degrees_h = len(treatment) - 1, len(holdout) - 1
+    pooled = np.sqrt(
+        (degrees_t * treatment.var(axis=0, ddof=1) + degrees_h * holdout.var(axis=0, ddof=1))
+        / (degrees_t + degrees_h)
+    )
+    return {
+        metric: {
+            "treatment_mean": float(treatment_mean[index]),
+            "holdout_mean": float(holdout_mean[index]),
+            "difference": float(differences[index]),
+            "standardised_difference": (
+                float(differences[index] / pooled[index])
+                if not isclose(float(pooled[index]), 0.0, abs_tol=1e-12) else None
+            ),
+        }
+        for index, metric in enumerate(METRICS)
+    }
+
+
+def evaluate_baseline(plan: PilotPlan, text: str) -> dict:
+    """Compare the saved groups using complete pre-treatment store-weeks."""
+    validate_plan(plan)
+    weeks = pilot_weeks(plan)[:plan.baseline_weeks]
+    return _balance(_store_means(plan, _read_outcomes(plan, text, weeks), weeks))
+
+
+def evaluate_pilot(plan: PilotPlan, text: str) -> dict:
+    """Compare mean pre-to-post changes across stores, with a store-level Welch interval."""
+    validate_plan(plan)
+    weeks = pilot_weeks(plan)
+    rows = _read_outcomes(plan, text, weeks)
+    baseline = _store_means(plan, rows, weeks[:plan.baseline_weeks])
+    followup = _store_means(plan, rows, weeks[plan.baseline_weeks:])
+    treatment = followup["Treatment"] - baseline["Treatment"]
+    holdout = followup["Holdout"] - baseline["Holdout"]
     effects = treatment.mean(axis=0) - holdout.mean(axis=0)
 
     interval = None
@@ -167,6 +215,7 @@ def evaluate_pilot(plan: PilotPlan, text: str) -> dict:
             if value < threshold and not isclose(value, threshold, rel_tol=0, abs_tol=1e-9)
         ]
     return {
+        "baseline_balance": _balance(baseline),
         "criteria_breaches": breaches,
         "treatment_stores": len(treatment),
         "holdout_stores": len(holdout),
