@@ -8,6 +8,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from pricing.access import Access, require_reviewer
 from pricing.pilot import design_pilot, evaluate_pilot, outcome_template, plan_json, read_plan
 from pricing.portfolio import CURRENCIES, PortfolioPlan, fingerprint, hundredths, inspect_portfolio, optimise_portfolio
 from pricing.reviews import DECISIONS, ReviewStore
@@ -20,18 +21,21 @@ def read_text(upload, sample: Path) -> str:
     return upload.getvalue().decode("utf-8-sig") if upload is not None else sample.read_text(encoding="utf-8")
 
 
-def portfolio_review(plan: PortfolioPlan, store: ReviewStore) -> None:
+def portfolio_review(plan: PortfolioPlan, store: ReviewStore, access: Access) -> None:
     st.subheader("Batch review")
     plan_id = fingerprint(plan.snapshot())
     with st.form(f"portfolio_review_{plan_id}"):
-        name = st.text_input("Reviewer", max_chars=80)
+        if access.reviewer_id:
+            st.caption(f"Reviewer ID · {access.reviewer_id}")
+        name = "" if access.reviewer_id else st.text_input("Reviewer", max_chars=80)
         options = DECISIONS if plan.changed else DECISIONS[1:]
         decision = st.radio("Batch decision", options, horizontal=True)
         note = st.text_area("Batch review note", max_chars=500)
         if st.form_submit_button("Save batch decision"):
             try:
-                store.record(plan, decision, name, note)
-            except ValueError as error:
+                reviewer = require_reviewer(access)
+                store.record(plan, decision, reviewer.reviewer_id or name, note)
+            except (ValueError, PermissionError) as error:
                 st.error(str(error))
             else:
                 st.success("Batch decision recorded.")
@@ -39,15 +43,19 @@ def portfolio_review(plan: PortfolioPlan, store: ReviewStore) -> None:
     if history:
         st.dataframe(pd.DataFrame(history), hide_index=True, width="stretch")
     if history and history[0]["decision"] == "Approve" and plan.changed:
+        def download_prices() -> str:
+            require_reviewer(access)
+            return store.approved_csv(plan)
+
         st.download_button(
-            "Download approved price changes", lambda: store.approved_csv(plan),
+            "Download approved price changes", download_prices,
             file_name=f"approved-prices-{plan_id[:12]}.csv", mime="text/csv",
         )
     else:
         st.caption("Approve this batch to enable the price-change export.")
 
 
-def portfolio_workspace() -> None:
+def portfolio_workspace(access: Access) -> None:
     st.subheader("Portfolio pricing")
     st.write("Choose a price for each SKU-store while protecting total volume and limiting changes.")
     upload = st.file_uploader("Portfolio input CSV", type=["csv"])
@@ -108,20 +116,29 @@ def portfolio_workspace() -> None:
                 ) / 100,
             } for item in plan.decisions]), hide_index=True, width="stretch")
             st.caption("Each SKU's demand estimate uses its own price. Shared rules apply across the portfolio.")
-            portfolio_review(plan, store)
+            if access.role == "reviewer":
+                portfolio_review(plan, store, access)
+            else:
+                st.caption("A reviewer can record a decision and export approved changes.")
     except (OSError, ValueError, DecimalException) as error:
         st.error(str(error) if isinstance(error, ValueError) else "Could not read or solve the portfolio.")
     except sqlite3.Error:
         st.error("Could not access the local portfolio review database.")
 
+    if access.role != "reviewer":
+        return
     with st.expander("Recent audit history"):
         try:
             records = store.recent()
             if records:
                 st.dataframe(pd.DataFrame(records), hide_index=True, width="stretch")
                 review_id = st.selectbox("Review record", [record["id"] for record in records])
+                def download_snapshot() -> str:
+                    require_reviewer(access)
+                    return store.snapshot_for_review(review_id)
+
                 st.download_button(
-                    "Download reviewed inputs and result", store.snapshot_for_review(review_id),
+                    "Download reviewed inputs and result", download_snapshot,
                     file_name=f"portfolio-review-{review_id}.json", mime="application/json",
                 )
             else:
