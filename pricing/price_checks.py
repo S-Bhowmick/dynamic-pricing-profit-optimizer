@@ -18,6 +18,14 @@ class Price:
     basis: str
     tax: Decimal
     amount: Decimal
+    previous_amount: Decimal | None = None
+
+
+def _read_amount(value: str, field: str) -> Decimal:
+    amount = Decimal(value)
+    if not amount.is_finite() or not 0 < amount <= 10**12 or amount.quantize(CENT) != amount:
+        raise ValueError(f"{field} must be a positive price in whole minor units.")
+    return amount
 
 
 def read_prices(text: str, *, approved: bool) -> dict[tuple[str, str], Price]:
@@ -44,9 +52,10 @@ def read_prices(text: str, *, approved: bool) -> dict[tuple[str, str], Price]:
                 tax = Decimal(row["tax_rate"])
                 if not tax.is_finite() or not 0 <= tax <= 1:
                     raise ValueError("Tax rate must be between zero and one.")
-                amount = Decimal(row[price_field])
-                if not amount.is_finite() or not 0 < amount <= 10**12 or amount.quantize(CENT) != amount:
-                    raise ValueError(f"{price_field} must be a positive price in whole minor units.")
+                amount = _read_amount(row[price_field], price_field)
+                previous = _read_amount(row["old_price"], "old_price") if approved else None
+                if previous == amount:
+                    raise ValueError("An approved change needs different old and new prices.")
                 key = (sku, store)
                 if key in prices:
                     raise ValueError("Duplicate SKU-store pair.")
@@ -54,7 +63,7 @@ def read_prices(text: str, *, approved: bool) -> dict[tuple[str, str], Price]:
                 raise ValueError(f"Row {reader.line_num}: enter a valid price and tax rate.") from error
             except ValueError as error:
                 raise ValueError(f"Row {reader.line_num}: {error}") from error
-            prices[key] = Price(currency, basis, tax, amount)
+            prices[key] = Price(currency, basis, tax, amount, previous)
     except csv.Error as error:
         raise ValueError(f"Malformed CSV near row {reader.line_num}: {error}") from error
     if approved and not prices:
@@ -110,3 +119,24 @@ def reconcile_prices(
             })
         results.append(record)
     return results
+
+
+def rollback_candidates(
+    approved: dict[tuple[str, str], Price], applied: dict[tuple[str, str], Price],
+) -> list[dict[str, str]]:
+    """Propose the original prices for rows still matching the approved change."""
+    candidates = []
+    for (sku, store), expected in sorted(approved.items()):
+        status, _ = _price_status(expected, applied.get((sku, store)))
+        if status != "Matched" or expected.previous_amount is None or expected.previous_amount == expected.amount:
+            continue
+        candidates.append({
+            "sku": sku,
+            "store": store,
+            "currency": expected.currency,
+            "price_basis": expected.basis,
+            "tax_rate": str(expected.tax),
+            "expected_current_price": display_amount(expected.amount),
+            "rollback_price": display_amount(expected.previous_amount),
+        })
+    return candidates

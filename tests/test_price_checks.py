@@ -3,7 +3,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from pricing.portfolio import optimise_portfolio, prices_csv, read_portfolio
-from pricing.price_checks import APPLIED_FIELDS, applied_template, read_prices, reconcile_prices
+from pricing.price_checks import APPLIED_FIELDS, applied_template, read_prices, reconcile_prices, rollback_candidates
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/portfolio_uk.csv"
 
@@ -42,6 +42,27 @@ class PriceChecksTests(unittest.TestCase):
         self.assertEqual(lines[1], "COFFEE-500,Leeds,GBP,inclusive,0,")
         with self.assertRaisesRegex(ValueError, "Row 2"):
             read_prices("\n".join(lines), approved=False)
+
+    def test_rollback_uses_original_price_and_excludes_later_changes(self):
+        live = self.header + (
+            "COFFEE-500,Leeds,GBP,inclusive,0,11.50\n"
+            "OATS-1KG,London,GBP,inclusive,0,4.25\n"
+            "TEA-250,London,GBP,inclusive,0.20,12.00\n"
+        )
+        self.assertEqual(rollback_candidates(self.approved, read_prices(live, approved=False)), [{
+            "sku": "COFFEE-500", "store": "Leeds", "currency": "GBP", "price_basis": "inclusive",
+            "tax_rate": "0", "expected_current_price": "11.50", "rollback_price": "11.00",
+        }])
+
+    def test_rollback_excludes_tax_mismatch_and_missing_prices(self):
+        live = self.header + "COFFEE-500,Leeds,GBP,inclusive,.2,11.50\n"
+        self.assertEqual(rollback_candidates(self.approved, read_prices(live, approved=False)), [])
+
+    def test_approved_old_price_must_be_valid_and_distinct(self):
+        head = "sku,store,currency,price_basis,tax_rate,old_price,new_price\n"
+        for old, reason in (("11.501", "old_price"), ("11.50", "different old and new")):
+            with self.subTest(old=old), self.assertRaisesRegex(ValueError, reason):
+                read_prices(head + f"COFFEE-500,Leeds,GBP,inclusive,0,{old},11.50", approved=True)
 
     def test_rejects_duplicate_or_sub_minor_prices(self):
         example = "COFFEE-500,Leeds,GBP,inclusive,0,11.50\n"
