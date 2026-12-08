@@ -42,3 +42,13 @@ The default sample uses 100 food SKU-store series from `CA_1`. The panel contain
 WAPE is total absolute error divided by total observed units. Bias is predicted minus observed units. The model's nominal 90% interval covered 89.94% of the held-out observations.
 
 Among 18,714 positive-sales SKU-weeks, 85 series showed at least two prices. The pooled estimate was −1.97 with SKU-store and week fixed effects (clustered 95% interval −2.51 to −1.42), and −1.67 with SKU-store effects alone. The estimate's shift when common week effects are included is a reason to validate before using it in pricing decisions.
+
+## Test the pipeline offline
+
+With the modelling dependencies installed, run the integration test without downloading M5:
+
+```sh
+python -m unittest discover -s tests -p test_model_pipeline.py -v
+```
+
+It generates synthetic M5-format files in a temporary directory and runs the ingestion and modelling commands. It checks missing price handling, backtest and next-week forecast coverage, and recovery of the price-response coefficient used to generate the synthetic sales. The historical performance figures above come from the M5 sample.
