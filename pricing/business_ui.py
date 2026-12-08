@@ -9,7 +9,9 @@ import pandas as pd
 import streamlit as st
 
 from pricing.access import Access, require_reviewer
-from pricing.pilot import MAX_STORES, design_pilot, evaluate_pilot, outcome_template, plan_json, read_plan
+from pricing.pilot import (
+    MAX_STORES, PilotCriteria, design_pilot, evaluate_pilot, outcome_template, plan_json, read_plan,
+)
 from pricing.pilot_power import plan_sample_size
 from pricing.portfolio import CURRENCIES, PortfolioPlan, fingerprint, hundredths, inspect_portfolio, optimise_portfolio
 from pricing.reviews import DECISIONS, ReviewStore
@@ -189,12 +191,25 @@ def pilot_workspace() -> None:
             followup = third.number_input("Follow-up weeks", min_value=2, max_value=26, value=4)
             seed = first.number_input("Assignment seed", min_value=0, max_value=10**9, value=24)
             currency = second.selectbox("Pilot currency", CURRENCIES)
+            with st.expander("Set outcome criteria", expanded=True):
+                profit, units, stock = st.columns(3)
+                criteria = PilotCriteria(
+                    minimum_profit_gain=profit.number_input(
+                        "Minimum profit gain per store-week", min_value=0.0, value=50.0, step=5.0,
+                    ),
+                    maximum_units_loss=units.number_input(
+                        "Maximum units loss per store-week", min_value=0.0, value=5.0, step=1.0,
+                    ),
+                    maximum_stock_drop_pp=stock.number_input(
+                        "Maximum in-stock rate drop (pp)", min_value=0.0, max_value=100.0, value=2.0, step=0.5,
+                    ),
+                )
             if not stores.strip() or start is None:
                 st.caption("Enter six or more store IDs and the first treatment week to generate a pilot plan.")
                 return
             plan = design_pilot(
                 [store.strip() for store in stores.splitlines() if store.strip()],
-                start, baseline, followup, currency, seed,
+                start, baseline, followup, currency, seed, criteria,
             )
         elif mode == "Load a saved plan":
             assignment = st.file_uploader("Saved pilot plan (JSON)", type=["json"])
@@ -214,18 +229,20 @@ def pilot_workspace() -> None:
         one.download_button("Download pilot plan", plan_json(plan), file_name="pilot-plan.json", mime="application/json")
         two.download_button("Download outcomes template", outcome_template(plan),
                             file_name="pilot-outcomes-template.csv", mime="text/csv")
+        if plan.criteria:
+            st.caption(
+                f"Saved outcome criteria · at least {plan.currency} {plan.criteria.minimum_profit_gain:,.2f} "
+                f"more contribution per store-week · at most {plan.criteria.maximum_units_loss:g} fewer units "
+                f"per store-week · at most {plan.criteria.maximum_stock_drop_pp:g} pp lower in-stock rate"
+            )
+        else:
+            st.info("This plan has no saved outcome criteria. Results are reported without a threshold assessment.")
+        if mode == "Design a pilot":
+            st.caption("Download the plan, then load the saved copy when the outcomes are ready.")
+            return
         outcomes = st.file_uploader("Completed store-week outcomes CSV", type=["csv"])
         if outcomes is None and mode != "Synthetic UK example":
             return
-        with st.expander("Outcome guardrails", expanded=True):
-            guard_units, guard_stock = st.columns(2)
-            max_units_loss = guard_units.number_input(
-                "Maximum units loss per store-week", min_value=0.0, value=5.0, step=1.0,
-            )
-            max_stock_loss = guard_stock.number_input(
-                "Maximum in-stock rate drop (percentage points)", min_value=0.0, max_value=100.0,
-                value=2.0, step=0.5,
-            )
         report = evaluate_pilot(plan, read_text(outcomes, FIXTURES / "pilot_uk_outcomes.csv"))
         effect = report["incremental"]
         st.subheader("Results against the holdout")
@@ -241,15 +258,11 @@ def pilot_workspace() -> None:
             )
         else:
             st.caption("The contribution interval is unavailable because changes did not vary within either group.")
-        failed = []
-        if effect["units"] < -max_units_loss:
-            failed.append("units")
-        if effect["in_stock_rate"] * 100 < -max_stock_loss:
-            failed.append("in-stock rate")
+        failed = report["criteria_breaches"]
         if failed:
-            st.warning(f"Point estimates breach the following guardrails: {', '.join(failed)}.")
-        else:
-            st.info("Point estimates meet the unit and in-stock guardrails.")
+            st.warning(f"Point estimates missed the saved criteria for {', '.join(failed)}.")
+        elif failed == []:
+            st.info("Point estimates meet the saved contribution, units, and in-stock criteria.")
         st.caption(f"{report['treatment_stores']} treatment stores · {report['holdout_stores']} holdout stores. "
                    "Each effect compares the groups' average change from the baseline to the follow-up.")
     except (OSError, ValueError, OverflowError) as error:
