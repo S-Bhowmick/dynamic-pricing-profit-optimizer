@@ -4,7 +4,7 @@ Use the dashboard to compare weekly selling prices, inspect the risks in a recom
 
 ## Run the dashboard
 
-From the repository root, install the dashboard dependencies and launch Streamlit:
+Follow the [quickstart](../README.md#quickstart) for a fresh clone and virtual environment. If you only need the dashboard, activate the environment and run these commands from the repository root:
 
 ```sh
 python -m pip install -r requirements-dashboard.txt

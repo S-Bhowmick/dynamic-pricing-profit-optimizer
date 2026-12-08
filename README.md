@@ -1,5 +1,7 @@
 # Dynamic Pricing & Profit Optimization Engine
 
+[![Python checks](https://github.com/S-Bhowmick/dynamic-pricing-profit-optimizer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/S-Bhowmick/dynamic-pricing-profit-optimizer/actions/workflows/ci.yml)
+
 ## Business problem
 
 A discount can increase sales volume and revenue while reducing the amount the business earns after variable costs. This project helps retail and e-commerce teams compare weekly price options and see the assumptions and business rules behind each recommendation.
@@ -18,28 +20,36 @@ The simulator compares a product’s current price with supplied candidate price
 
 The example assumes a 20% VAT rate, £5.00 variable cost per unit, a 45% minimum contribution margin, a 10% maximum price change, and a demand elasticity of −1.5. These inputs are illustrative.
 
-## Business dashboard
+## Quickstart
 
-Compare weekly price scenarios, stress-test contribution profit, and review forecast evidence in the Streamlit dashboard.
+With Git and Python 3.12 installed, clone the project, create a virtual environment and install the dependencies.
 
 ```sh
-python -m pip install -r requirements-dashboard.txt
+git clone https://github.com/S-Bhowmick/dynamic-pricing-profit-optimizer.git
+cd dynamic-pricing-profit-optimizer
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-models.txt -r requirements-dashboard.txt
 python -m streamlit run dashboard.py
 ```
 
-The UK example opens with illustrative inputs. See the [dashboard guide](docs/dashboard.md) for market settings and scenario review, and the [portfolio and pilot guide](docs/portfolio-pilot.md) for batch approvals, exports, and holdout measurement. After rollout, use the [monitoring guide](docs/monitoring.md) to track observed store performance.
+On Windows PowerShell, create the environment with `py -3.12 -m venv .venv` and activate it with `.\.venv\Scripts\Activate.ps1`.
 
-## Run locally
+Open the local URL printed by Streamlit, typically `http://localhost:8501`. The **Price simulator**, **Portfolio**, **Controlled pilot**, and **Monitoring** tabs open with bundled synthetic examples. The **Model evidence** tab shows the [M5 report instructions](docs/demand-models.md) until you generate or upload a report.
 
-Use Python 3.12. The simulator uses the standard library. The full test suite also needs the modelling and dashboard dependencies.
+See the [dashboard guide](docs/dashboard.md) for market settings, the [portfolio and pilot guide](docs/portfolio-pilot.md) for batch approvals and holdout measurement, and the [monitoring guide](docs/monitoring.md) for observed store performance.
+
+## Run the checks
+
+From the activated virtual environment, check the installed dependencies, run the test suite, and check that the CLI returns the UK demo recommendation.
 
 ```sh
-python -m pricing fixtures/uk_demo.json
-python -m pip install -r requirements-models.txt -r requirements-dashboard.txt
+python -m pip check
 python -m unittest discover -s tests -v
+python -m pricing fixtures/uk_demo.json
 ```
 
-Copy the example JSON to explore a different scenario. Use decimal strings for prices and rates. This milestone supports GBP, USD, and EUR amounts in pence or cents. For a tax-exclusive price input, set the tax rate to zero. Represent all candidate prices and costs in the same currency.
+The CLI example uses the Python standard library. It returns `13.20` as the recommended price in GBP. Copy the example JSON to try another scenario. Use decimal strings for monetary amounts and rates, specify one currency throughout, and set the input tax rate to zero when the entered prices already exclude tax.
 
 ## Method
 
