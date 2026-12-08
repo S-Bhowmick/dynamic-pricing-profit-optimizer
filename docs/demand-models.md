@@ -22,6 +22,10 @@ The command writes `data/processed/model_report.json`. It records the SHA-256 of
 - Each fold fits on earlier weeks, calibrates a nominal 90% interval on the following eight weeks, and scores one-week-ahead predictions across a subsequent test block. The fit stays fixed during each test block. Each week's forecast can use sales observed through the preceding week. Interval coverage is empirical and can vary by product and period.
 - The report also trains on all eligible history and forecasts the week following the last complete priced week. It holds that week's reference prices fixed for active products. The final two partial daily observations in the default M5 sample are excluded from fitting. This is a historical demonstration.
 
+## Compare performance by SKU-store
+
+The **Model evidence → Forecast accuracy by SKU-store** table compares both models on the same held-out weeks for each series. Start with series where boosting has higher mean absolute error and use the weeks tested, signed bias, and interval coverage to decide what merits investigation. The report JSON also includes weighted absolute percentage error and total observed units for each series. WAPE is unavailable when a series has zero total observed units. Treat rankings from short histories as descriptive.
+
 ## Price-response design
 
 Each category gets a pooled log-log regression using complete priced weeks with positive sales. SKU-store fixed effects account for persistent differences between series. Retail-week fixed effects account for shared calendar and market effects. Standard errors are clustered by SKU-store. The report includes a SKU-only estimate on the same sample as a sensitivity check.

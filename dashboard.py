@@ -267,6 +267,40 @@ def probability(value: float | None) -> str:
     return "Unavailable" if value is None else f"{value:.1%}"
 
 
+def forecast_by_sku(series: list[dict]) -> None:
+    rows = []
+    for item in series:
+        baseline = item["seasonal_baseline"]["mae_units"]
+        boosted = item["gradient_boosting"]["mae_units"]
+        rows.append({
+            "SKU-store": item["series_id"],
+            "Weeks tested": item["test_rows"],
+            "Baseline MAE": baseline,
+            "Boosted MAE": boosted,
+            "Change in MAE": boosted - baseline,
+            "Boosted bias": item["gradient_boosting"]["bias_units"],
+            "Interval coverage": probability(item["interval_coverage"]),
+        })
+    table = pd.DataFrame(rows).sort_values("Change in MAE", ascending=False, kind="stable")
+    higher_error = table["Change in MAE"] > 1e-9
+    with st.expander("Forecast accuracy by SKU-store"):
+        st.caption(f"Boosting had higher mean absolute error for {higher_error.sum():,} of {len(table):,} series.")
+        if st.checkbox("Show only series where boosting had higher error"):
+            table = table.loc[higher_error]
+        if table.empty:
+            st.info("No series had higher mean absolute error under boosting.")
+            return
+        st.dataframe(
+            table, hide_index=True, width="stretch",
+            column_config={
+                label: st.column_config.NumberColumn(format="%.2f")
+                for label in ("Baseline MAE", "Boosted MAE", "Change in MAE", "Boosted bias")
+            },
+        )
+        st.caption("Errors and bias are in units per SKU-week. Positive error changes favour the baseline. "
+                   "Check the number of weeks before drawing conclusions about individual series.")
+
+
 def model_evidence() -> None:
     st.subheader("Model evidence")
     file = st.file_uploader("Upload model report (JSON)", type=["json"])
@@ -315,6 +349,8 @@ def model_evidence() -> None:
         if folds:
             st.markdown("**Mean absolute error by test block**")
             st.line_chart(pd.DataFrame(folds).set_index("Week of"), height=235)
+        if forecast.get("by_series"):
+            forecast_by_sku(forecast["by_series"])
         if not categories:
             st.info("This report has no category elasticity results.")
             return
