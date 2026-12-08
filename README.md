@@ -20,10 +20,11 @@ The example assumes a 20% VAT rate, £5.00 variable cost per unit, a 45% minimum
 
 ## Run locally
 
-Use Python 3.12. The simulator and tests use the standard library.
+Use Python 3.12. The simulator uses the standard library. The full test suite also needs the modelling dependencies.
 
 ```sh
 python -m pricing fixtures/uk_demo.json
+python -m pip install -r requirements-models.txt
 python -m unittest discover -s tests -v
 ```
 
@@ -39,11 +40,11 @@ Copy the example JSON to explore a different scenario. Use decimal strings for p
 
 ## Data and roadmap
 
-Milestone 2 adds a reproducible daily M5 sales and price panel. See the [data pipeline guide](docs/m5-data.md) for download instructions, the output schema, and coverage checks.
+The [data pipeline guide](docs/m5-data.md) covers the M5 sales and price panel. The [demand modelling guide](docs/demand-models.md) shows how to reproduce weekly forecast backtests and review observational elasticity estimates.
 
 1. **Pricing simulator.** A reproducible synthetic UK example, rule checks, tests, and a GitHub Actions workflow.
 2. **Kaggle M5 data pipeline.** Joins historical sales, calendar events, and weekly selling prices. The CLI reports price coverage and keeps raw downloads out of Git via the default data paths. [Kaggle M5 data](https://www.kaggle.com/competitions/m5-forecasting-accuracy/data)
-3. **Demand and elasticity models.** Compare seasonal and machine-learning forecasts using rolling validation. Document support for candidate prices and the limits of observational price estimates. M5 profit simulations will require illustrative costs because the dataset lacks verified unit costs.
+3. **Demand and elasticity models.** Compares seasonal and gradient-boosted forecasts using rolling validation and reports historical price support and observational elasticity. M5 profit simulations will require illustrative costs because the dataset lacks verified unit costs.
 4. **Business dashboard.** Add scenario comparisons, uncertainty, market settings, and a recommendation review workflow.
 5. **Pilot and portfolio optimization.** Add approval exports, combined pricing constraints, and a framework for measuring incremental profit in a controlled pilot.
 
@@ -51,8 +52,9 @@ Milestone 2 adds a reproducible daily M5 sales and price panel. See the [data pi
 
 | Path | Purpose |
 |---|---|
-| `pricing/` | Scenario engine, command-line interface, and M5 ingestion |
+| `pricing/` | Scenario engine, data ingestion, and weekly demand models |
 | `docs/m5-data.md` | Data acquisition, panel structure, and validation |
+| `docs/demand-models.md` | Forecast backtesting and elasticity results |
 | `fixtures/uk_demo.json` | Reproducible synthetic UK pricing inputs |
 | `tests/` | Checks for demand response, VAT, pricing rules, and M5 joins |
 | `.github/workflows/ci.yml` | Automated tests and demo smoke check |
