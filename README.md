@@ -14,7 +14,7 @@ The demo uses three presets and records review choices on the page for the curre
 
 ## Business problem
 
-A discount can increase sales volume and revenue while reducing the amount the business earns after variable costs. This project helps retail and e-commerce teams compare weekly price options and see the assumptions and business rules behind each recommendation.
+A discount can increase sales volume and revenue while reducing the amount the business earns after variable costs. This project helps retail and e-commerce teams compare weekly price options and see the assumptions and business rules behind each recommendation. The [business case study](docs/case-study.md) follows a proposed discount from scenario analysis through pilot review and rollout monitoring.
 
 ## Milestone 1 — Pricing simulator
 
@@ -91,6 +91,7 @@ The [data pipeline guide](docs/m5-data.md) covers the M5 sales and price panel. 
 | `dashboard.py` | Streamlit price simulator and evidence review |
 | `demo/`, `docs/demo/index.html` | Browser demo generator and standalone HTML |
 | `pricing/` | Scenario engine, M5 ingestion, demand models, portfolio optimizer, and pilot analysis |
+| `docs/case-study.md` | Business decision, forecast evidence, and rollout results |
 | `docs/m5-data.md` | Data acquisition, panel structure, and validation |
 | `docs/demand-models.md` | Forecast backtesting and elasticity results |
 | `docs/portfolio-pilot.md` | Portfolio inputs, approval history, and pilot measurement |
