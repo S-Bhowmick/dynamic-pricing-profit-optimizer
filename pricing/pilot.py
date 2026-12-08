@@ -148,7 +148,7 @@ def _store_means(
     plan: PilotPlan, rows: dict[tuple[str, date], tuple[float, ...]], weeks: list[date],
 ) -> dict[str, np.ndarray]:
     groups = {"Treatment": [], "Holdout": []}
-    for store, arm in plan.assignments.items():
+    for store, arm in sorted(plan.assignments.items()):
         groups[arm].append(np.mean([rows[store, week] for week in weeks], axis=0))
     return {arm: np.array(values) for arm, values in groups.items()}
 
