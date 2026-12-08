@@ -1,0 +1,55 @@
+# Project 02 — Dynamic Pricing & Profit Optimization Engine
+
+## Business problem
+
+A discount can increase sales volume and revenue while reducing the amount the business earns after variable costs. This project helps retail and e-commerce teams compare weekly price options and see the assumptions and business rules behind each recommendation.
+
+## Milestone 1 — Pricing simulator
+
+The simulator compares a product’s current price with supplied candidate prices. It reports expected units, tax-exclusive revenue, contribution profit, and any failed rules. It recommends the highest-profit feasible price when it matches or improves on the current result. A feasible current price wins ties. If no feasible option meets the current result, the recommendation is empty.
+
+### Synthetic UK example
+
+| Customer price | Expected weekly units | Revenue excluding VAT | Contribution profit | Profit change |
+|---|---:|---:|---:|---:|
+| £12.00 (current) | 100.00 | £1,000.00 | £500.00 | £0.00 |
+| £11.40 | 108.00 | £1,025.98 | £485.99 | −£14.01 |
+| £13.20 (recommended) | 86.68 | £953.46 | £520.07 | +£20.07 |
+
+The example assumes a 20% VAT rate, £5.00 variable cost per unit, a 45% minimum contribution margin, a 10% maximum price change, and a demand elasticity of −1.5. These inputs are illustrative.
+
+## Run locally
+
+Use Python 3.12. The simulator and tests use the standard library.
+
+```sh
+python -m pricing fixtures/uk_demo.json
+python -m unittest discover -s tests -v
+```
+
+Copy the example JSON to explore a different scenario. Use decimal strings for prices and rates. This milestone supports GBP, USD, and EUR amounts in pence or cents. For a tax-exclusive price input, set the tax rate to zero. Represent all candidate prices and costs in the same currency.
+
+## Method
+
+- Expected units equal current weekly units multiplied by the candidate-to-current price ratio raised to the assumed elasticity.
+- Net selling price equals the customer price divided by one plus the tax rate.
+- Contribution profit equals expected units multiplied by net selling price less variable cost per unit. Include relevant per-unit variable costs in the supplied cost input.
+- Contribution margin is measured against net selling price. The maximum price change is measured relative to the current customer price.
+- The engine compares unrounded estimates. The CLI rounds displayed amounts to two decimal places.
+
+## Data and roadmap
+
+1. **Pricing simulator.** A reproducible synthetic UK example, rule checks, tests, and a GitHub Actions workflow.
+2. **Kaggle M5 data pipeline.** Join historical sales, calendar events, and weekly selling prices. Document download steps, validation checks, and the analysis subset. Keep raw downloads out of Git. [Kaggle M5 data](https://www.kaggle.com/competitions/m5-forecasting-accuracy/data)
+3. **Demand and elasticity models.** Compare seasonal and machine-learning forecasts using rolling validation. Document support for candidate prices and the limits of observational price estimates. M5 profit simulations will require illustrative costs because the dataset lacks verified unit costs.
+4. **Business dashboard.** Add scenario comparisons, uncertainty, market settings, and a recommendation review workflow.
+5. **Pilot and portfolio optimization.** Add approval exports, combined pricing constraints, and a framework for measuring incremental profit in a controlled pilot.
+
+## Repository structure
+
+| Path | Purpose |
+|---|---|
+| `pricing/` | Scenario engine and command-line interface |
+| `fixtures/uk_demo.json` | Reproducible synthetic UK pricing inputs |
+| `tests/` | Checks for demand response, VAT, margin and pricing rules |
+| `.github/workflows/ci.yml` | Automated tests and demo smoke check |

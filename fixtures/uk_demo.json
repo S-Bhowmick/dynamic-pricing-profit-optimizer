@@ -1,0 +1,14 @@
+{
+  "name": "Synthetic UK retail example",
+  "currency": "GBP",
+  "pricing": {
+    "current_price": "12.00",
+    "weekly_units": "100",
+    "elasticity": "-1.5",
+    "unit_cost": "5.00",
+    "tax_rate": "0.20",
+    "minimum_margin": "0.45",
+    "maximum_price_change": "0.10"
+  },
+  "candidate_prices": ["10.00", "10.80", "11.40", "12.60", "13.20", "14.00"]
+}
