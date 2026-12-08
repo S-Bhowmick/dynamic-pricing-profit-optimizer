@@ -47,7 +47,7 @@ On Windows PowerShell, create the environment with `py -3.12 -m venv .venv` and 
 
 Open the local URL printed by Streamlit, typically `http://localhost:8501`. The **Price simulator**, **Portfolio**, **Controlled pilot**, and **Monitoring** tabs open with bundled synthetic examples. The **Model evidence** tab shows the [M5 report instructions](docs/demand-models.md) until you generate or upload a report.
 
-See the [dashboard guide](docs/dashboard.md) for market settings, the [portfolio and pilot guide](docs/portfolio-pilot.md) for batch approvals and holdout measurement, and the [monitoring guide](docs/monitoring.md) for observed store performance.
+See the [dashboard guide](docs/dashboard.md) for market settings, the [portfolio and pilot guide](docs/portfolio-pilot.md) for batch approvals and holdout measurement, and the [monitoring guide](docs/monitoring.md) for observed store performance. For a shared pilot deployment, see the [reviewer access guide](docs/reviewer-access.md).
 
 ## Run the checks
 

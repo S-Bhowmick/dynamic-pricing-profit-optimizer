@@ -26,7 +26,7 @@ Enter a reviewer name and save **Approve**, **Hold**, or **Decline**. The local 
 
 The export contains changed SKU-store rows only, with old and new prices, currency, tax rate, and price basis. It checks that the exact plan's latest decision is Approve when downloaded. A later Hold or Decline blocks new exports of that plan. Previously downloaded CSV files can still be used, so reconcile any exported files with the latest decision before loading them into a pricing system.
 
-The review database defaults to `data/processed/portfolio_reviews.sqlite3`. Set `PRICING_REVIEW_DB` to use a different local database or persistent volume. Use the app in a trusted workspace because all users who can open a given dashboard instance can see its audit history. Reviewer names are entered by users. See [audit backups](audit-backups.md) for the snapshot and recovery commands.
+The review database defaults to `data/processed/portfolio_reviews.sqlite3`. Set `PRICING_REVIEW_DB` to use a different local database or persistent volume. In local demo mode, reviewer names are entered by users and anyone with access to the dashboard can see its audit history. For a shared pilot workspace, configure [reviewer access](reviewer-access.md). See [audit backups](audit-backups.md) for the snapshot and recovery commands.
 
 ## Design and measure a pilot
 
