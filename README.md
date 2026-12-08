@@ -30,6 +30,8 @@ The simulator compares a product’s current price with supplied candidate price
 
 The example assumes a 20% VAT rate, £5.00 variable cost per unit, a 45% minimum contribution margin, a 10% maximum price change, and a demand elasticity of −1.5. These inputs are illustrative.
 
+See the [release notes](docs/release-notes.md) for the available workflows and a pilot setup checklist.
+
 ## Quickstart
 
 With Git and Python 3.12 installed, clone the project, create a virtual environment and install the dependencies.
