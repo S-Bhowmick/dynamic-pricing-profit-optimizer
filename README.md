@@ -27,7 +27,7 @@ python -m pip install -r requirements-dashboard.txt
 python -m streamlit run dashboard.py
 ```
 
-The UK example opens with illustrative inputs. See the [dashboard guide](docs/dashboard.md) for market settings and scenario review, and the [portfolio and pilot guide](docs/portfolio-pilot.md) for batch approvals, exports, and holdout measurement.
+The UK example opens with illustrative inputs. See the [dashboard guide](docs/dashboard.md) for market settings and scenario review, and the [portfolio and pilot guide](docs/portfolio-pilot.md) for batch approvals, exports, and holdout measurement. After rollout, use the [monitoring guide](docs/monitoring.md) to track observed store performance.
 
 ## Run locally
 
@@ -58,6 +58,7 @@ The [data pipeline guide](docs/m5-data.md) covers the M5 sales and price panel. 
 3. **Demand and elasticity models.** Compares seasonal and gradient-boosted forecasts using rolling validation and reports historical price support and observational elasticity. M5 profit simulations will require illustrative costs because the dataset lacks verified unit costs.
 4. **Business dashboard.** Compares price scenarios and sensitivity cases, supports UK and custom market settings, and records session-level reviews.
 5. **Pilot and portfolio optimization.** Selects batches under shared constraints, records approval history, exports approved price changes, and measures pilot outcomes against a holdout.
+6. **Rollout monitoring.** Compares matched store-weeks and reports guardrail breaches, missing data, and performance trends.
 
 ## Repository structure
 
@@ -68,6 +69,7 @@ The [data pipeline guide](docs/m5-data.md) covers the M5 sales and price panel. 
 | `docs/m5-data.md` | Data acquisition, panel structure, and validation |
 | `docs/demand-models.md` | Forecast backtesting and elasticity results |
 | `docs/portfolio-pilot.md` | Portfolio inputs, approval history, and pilot measurement |
+| `docs/monitoring.md` | Rollout outcomes, coverage and guardrails |
 | `fixtures/uk_demo.json` | Reproducible synthetic UK pricing inputs |
 | `tests/` | Checks for demand response, VAT, pricing rules, and M5 joins |
 | `.github/workflows/ci.yml` | Automated tests and demo smoke check |

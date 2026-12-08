@@ -12,6 +12,7 @@ import streamlit as st
 
 from pricing.business_ui import pilot_workspace, portfolio_workspace
 from pricing.engine import PricingInputs, Scenario, display_amount, evaluate, recommend
+from pricing.monitoring_ui import monitoring_workspace
 from pricing.sensitivity import stress_price
 
 ROOT = Path(__file__).resolve().parent
@@ -328,8 +329,8 @@ def model_evidence() -> None:
 
 st.title("Pricing Decision Lab")
 st.write("Compare weekly price changes before committing to them.")
-simulator, evidence, portfolio, pilot = st.tabs([
-    "Price simulator", "Model evidence", "Portfolio", "Controlled pilot",
+simulator, evidence, portfolio, pilot, monitoring = st.tabs([
+    "Price simulator", "Model evidence", "Portfolio", "Controlled pilot", "Monitoring",
 ])
 with simulator:
     pricing_workspace()
@@ -339,3 +340,5 @@ with portfolio:
     portfolio_workspace()
 with pilot:
     pilot_workspace()
+with monitoring:
+    monitoring_workspace()
