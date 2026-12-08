@@ -67,59 +67,127 @@ class PortfolioPlan:
         )
 
 
-def read_portfolio(text: str) -> list[Product]:
-    reader = csv.DictReader(io.StringIO(text.strip().lstrip("\ufeff")))
-    if not set(REQUIRED).issubset(reader.fieldnames or ()):
-        missing = set(REQUIRED) - set(reader.fieldnames or ())
-        raise ValueError(f"Missing CSV columns: {', '.join(sorted(missing))}")
-    if len(set(reader.fieldnames)) != len(reader.fieldnames):
-        raise ValueError("Portfolio columns must be unique.")
+@dataclass(frozen=True)
+class ImportIssue:
+    line: int | None
+    message: str
+
+    def __str__(self) -> str:
+        return f"Row {self.line}: {self.message}" if self.line is not None else self.message
+
+
+@dataclass(frozen=True)
+class PortfolioImport:
+    products: tuple[Product, ...]
+    errors: tuple[ImportIssue, ...]
+    warnings: tuple[ImportIssue, ...]
+
+
+def _decimal(value: str, column: str) -> Decimal:
+    try:
+        number = Decimal(value)
+    except DecimalException as error:
+        raise ValueError(f"{column} must be a number.") from error
+    if not number.is_finite():
+        raise ValueError(f"{column} must be finite.")
+    return number
+
+
+def _read_product(row: dict[str, str]) -> Product:
+    sku, store, currency, basis = (row[key].strip() for key in REQUIRED[:4])
+    if not IDENTIFIER.fullmatch(sku) or not IDENTIFIER.fullmatch(store):
+        raise ValueError("SKU and store IDs must start with a letter or a number.")
+    if currency not in CURRENCIES or basis not in ("inclusive", "exclusive"):
+        raise ValueError("Use a supported currency code and inclusive or exclusive price basis.")
+    tax = _decimal(row["tax_rate"], "tax_rate")
+    if not 0 <= tax <= 1:
+        raise ValueError("Tax rate must be between 0 and 1.")
+    raw_candidates = row["candidate_prices"].split("|") if row["candidate_prices"].strip() else []
+    if len(raw_candidates) > 30:
+        raise ValueError("Enter at most 30 candidate prices per SKU.")
+    candidates = tuple(_decimal(value, "candidate_prices") for value in raw_candidates)
+    endings = row.get("price_endings", "").strip()
+    endings = endings.split("|") if endings else []
+    if any(not re.fullmatch(r"[0-9]{2}", value) for value in endings):
+        raise ValueError("Each price ending must be written as two digits.")
+    inputs = PricingInputs(
+        **{name: _decimal(row[name], name) for name in (
+            "current_price", "weekly_units", "elasticity", "unit_cost",
+            "minimum_margin", "maximum_price_change",
+        )},
+        tax_rate=tax if basis == "inclusive" else Decimal(0),
+        **{name: _decimal(row[name], name) for name in OPTIONAL[:3] if row.get(name, "").strip()},
+        price_endings=tuple(int(ending) for ending in endings),
+    )
+    return Product(sku, store, currency, basis, tax, inputs, candidates)
+
+
+def inspect_portfolio(text: str) -> PortfolioImport:
+    """Report CSV issues without sending a partially valid batch to the solver."""
+    reader = csv.reader(io.StringIO(text.lstrip("\ufeff"), newline=""), strict=True)
     products = []
-    keys = set()
-    for line, row in enumerate(reader, start=2):
-        if len(products) == 200:
-            raise ValueError("A batch can contain at most 200 SKU-store rows.")
-        try:
-            if None in row or any(row[key] is None for key in REQUIRED):
-                raise ValueError("Unexpected CSV row length.")
-            sku, store, currency, basis = (row[key].strip() for key in REQUIRED[:4])
-            if not IDENTIFIER.fullmatch(sku) or not IDENTIFIER.fullmatch(store):
-                raise ValueError("SKU and store IDs must start with a letter or a number.")
-            if currency not in CURRENCIES or basis not in ("inclusive", "exclusive"):
-                raise ValueError("Use a supported currency code and inclusive or exclusive price basis.")
-            if (sku, store) in keys:
-                raise ValueError("The SKU-store pair is duplicated.")
-            tax = Decimal(row["tax_rate"])
-            if not tax.is_finite() or not 0 <= tax <= 1:
-                raise ValueError("Tax rate must be between 0 and 1.")
-            candidates = tuple(Decimal(value) for value in row["candidate_prices"].split("|")) if row["candidate_prices"].strip() else ()
-            if len(candidates) > 30:
-                raise ValueError("Enter at most 30 candidate prices per SKU.")
-            endings = (row.get("price_endings") or "").strip()
-            endings = endings.split("|") if endings else []
-            if any(not re.fullmatch(r"[0-9]{2}", value) for value in endings):
-                raise ValueError("Each price ending must be written as two digits.")
-            inputs = PricingInputs(
-                **{field: Decimal(row[field]) for field in (
-                    "current_price", "weekly_units", "elasticity", "unit_cost",
-                    "minimum_margin", "maximum_price_change",
-                )},
-                tax_rate=tax if basis == "inclusive" else Decimal(0),
-                **{field: Decimal(row[field]) for field in OPTIONAL[:3] if (row.get(field) or "").strip()},
-                price_endings=tuple(int(ending) for ending in endings),
-            )
-            evaluate(inputs, list(candidates))
-        except DecimalException as error:
-            raise ValueError(f"Row {line}: enter valid numbers, including unit cost.") from error
-        except ValueError as error:
-            raise ValueError(f"Row {line}: {error}") from error
-        keys.add((sku, store))
-        products.append(Product(sku, store, currency, basis, tax, inputs, candidates))
-    if not products:
-        raise ValueError("The portfolio contains no SKU-store rows.")
-    if len({item.currency for item in products}) != 1:
-        raise ValueError("Use one currency per portfolio batch.")
-    return sorted(products, key=lambda item: (item.store, item.sku))
+    errors = []
+    warnings = []
+    keys = {}
+    row_count = 0
+    try:
+        header = next((row for row in reader if row), [])
+        missing = set(REQUIRED) - set(header)
+        if missing:
+            return PortfolioImport((), (ImportIssue(None, f"Missing CSV columns: {', '.join(sorted(missing))}"),), ())
+        if len(set(header)) != len(header):
+            return PortfolioImport((), (ImportIssue(None, "Portfolio columns must be unique."),), ())
+
+        while True:
+            line = reader.line_num + 1
+            values = next(reader, None)
+            if values is None:
+                break
+            if not values:
+                continue
+            row_count += 1
+            if row_count > 200:
+                errors.append(ImportIssue(line, "A batch can contain at most 200 SKU-store rows."))
+                break
+            row = dict(zip(header, values))
+            try:
+                if len(values) > len(header) or not set(REQUIRED).issubset(row):
+                    raise ValueError("Unexpected CSV row length.")
+                item = _read_product(row)
+                key = (item.sku, item.store)
+                if key in keys:
+                    raise ValueError(f"The SKU-store pair is duplicated from row {keys[key]}.")
+                keys[key] = line
+                current, *alternatives = evaluate(item.inputs, list(item.candidates))
+            except ValueError as error:
+                errors.append(ImportIssue(line, str(error)))
+                continue
+            except DecimalException:
+                errors.append(ImportIssue(line, "The values exceed the supported calculation precision."))
+                continue
+            products.append(item)
+            if item.inputs.available_units is None:
+                warnings.append(ImportIssue(line, "Inventory is blank. The sales estimate assumes uncapped stock."))
+            if current.rules_failed:
+                warnings.append(ImportIssue(line, "The current price breaks at least one pricing rule."))
+            if not any(not price.rules_failed for price in alternatives):
+                warnings.append(ImportIssue(line, "No eligible alternative price. Check the candidates and pricing rules."))
+    except csv.Error as error:
+        errors.append(ImportIssue(reader.line_num or None, f"Malformed CSV: {error}"))
+
+    if not row_count and not errors:
+        errors.append(ImportIssue(None, "The portfolio contains no SKU-store rows."))
+    if len({item.currency for item in products}) > 1:
+        errors.append(ImportIssue(None, "Use one currency per portfolio batch."))
+    ordered = tuple(sorted(products, key=lambda item: (item.store, item.sku)))
+    return PortfolioImport(ordered, tuple(errors), tuple(warnings))
+
+
+def read_portfolio(text: str) -> list[Product]:
+    result = inspect_portfolio(text)
+    if result.errors:
+        raise ValueError(str(result.errors[0]))
+    return list(result.products)
 
 
 def hundredths(number: Decimal) -> int:

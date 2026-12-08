@@ -5,7 +5,7 @@ from itertools import product
 from pathlib import Path
 
 from pricing.engine import evaluate
-from pricing.portfolio import hundredths, optimise_portfolio, read_portfolio
+from pricing.portfolio import hundredths, inspect_portfolio, optimise_portfolio, read_portfolio
 from pricing.reviews import ReviewStore
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/portfolio_uk.csv"
@@ -49,6 +49,32 @@ class PortfolioTests(unittest.TestCase):
             read_portfolio(self.text.replace("TEA-250,London,GBP", "TEA-250,London,USD"))
         with self.assertRaisesRegex(ValueError, "duplicated"):
             read_portfolio(self.text + self.text.splitlines()[1])
+
+    def test_preflight_reports_multiple_rows_at_their_csv_line_numbers(self):
+        lines = self.text.splitlines()
+        lines[1] = lines[1].replace(",5.00,", ",,")
+        lines[3] = lines[3].replace(",11.00,", ",NaN,")
+        imported = inspect_portfolio("\n".join([*lines[:2], "", *lines[2:]]))
+        self.assertEqual([(issue.line, issue.message) for issue in imported.errors], [
+            (2, "unit_cost must be a number."),
+            (5, "current_price must be finite."),
+        ])
+        self.assertEqual(len(imported.products), 2)
+        with self.assertRaisesRegex(ValueError, "Row 2"):
+            read_portfolio("\n".join(lines))
+
+    def test_optional_stock_and_blocked_prices_warn_without_rejecting_import(self):
+        text = self.text.replace(",120,,,", ",,15.00,,")
+        imported = inspect_portfolio(text)
+        self.assertEqual(imported.errors, ())
+        self.assertEqual(len(imported.products), 4)
+        self.assertEqual([issue.line for issue in imported.warnings], [2, 2, 2])
+        self.assertIn("Inventory is blank", imported.warnings[0].message)
+        self.assertIn("No eligible alternative", imported.warnings[-1].message)
+
+    def test_preflight_reports_malformed_csv(self):
+        result = inspect_portfolio(self.text + '"unclosed quote')
+        self.assertIn("Malformed CSV", result.errors[0].message)
 
     def test_reopen_and_revoke_exact_approved_plan(self):
         plan = self.plan()
