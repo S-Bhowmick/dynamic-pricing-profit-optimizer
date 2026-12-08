@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An interactive UK retail pricing example. Explore the effect of price changes on revenue, contribution profit and risk.">
+<title>Pricing Decision Lab · Retail demo</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #172939;
+    --muted: #4b5d6b;
+    --paper: #f6f7f3;
+    --neutral: #eaf0ed;
+    --line: #dbe2de;
+    --green: #17654e;
+    --green-light: #e0f2e8;
+    --red: #9d3839;
+    --sand: #fff1d5;
+    --navy: #132c3a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  h1, h2, h3, p, dl, dd { margin: 0; }
+  h1 { font-size: clamp(2rem, 5vw, 3.35rem); line-height: 1.06; letter-spacing: -.045em; }
+  h2 { font-size: 1.25rem; letter-spacing: -.024em; }
+  h3 { font-size: 1.02rem; letter-spacing: -.01em; }
+  .wrap { width: min(100% - 2rem, 70rem); margin-inline: auto; }
+  .banner { background: var(--navy); color: #f2fbf7; border-bottom: 4px solid #5fc6a1; }
+  .banner .wrap { padding-block: clamp(1.5rem, 6vw, 3.25rem); }
+  .banner p { margin-top: .65rem; max-width: 45rem; color: #c9e1e5; }
+  main { padding-block: 1.7rem 2.5rem; }
+  .layout { display: grid; grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.45fr); gap: 1.25rem; align-items: start; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: .85rem; padding: 1.2rem; }
+  .stack { display: grid; gap: 1rem; min-width: 0; }
+  .field { display: grid; gap: .35rem; }
+  .field label, .overline { font-size: .82rem; font-weight: 680; color: var(--muted); }
+  select, button { font: inherit; }
+  select { display: block; width: 100%; padding: .55rem .7rem; background: #fff; border: 1px solid #a1b2ad; color: var(--ink); border-radius: .42rem; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid #157aae; outline-offset: 3px; }
+  .facts { margin-top: .95rem; }
+  .facts div { display: flex; justify-content: space-between; gap: .65rem; padding-block: .48rem; border-bottom: 1px solid var(--line); font-size: .87rem; }
+  .facts div:last-child { border-bottom: 0; }
+  .facts dt { color: var(--muted); }
+  .facts dd { font-weight: 620; text-align: right; }
+  .recommendation { background: var(--green-light); border-left: 3px solid var(--green); display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+  .recommendation strong { display: block; font-size: 1.62rem; color: var(--green); letter-spacing: -.04em; }
+  .recommendation p, .subtle { color: var(--muted); font-size: .9rem; }
+  .recommendation .price { white-space: nowrap; }
+  .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; margin-block: .8rem; }
+  .metric { min-width: 0; padding: .72rem; background: var(--paper); border-radius: .46rem; }
+  .metric span { display: block; color: var(--muted); font-size: .78rem; }
+  .metric strong { display: block; font-size: clamp(1rem, 3vw, 1.4rem); line-height: 1.27; font-variant-numeric: tabular-nums; }
+  .delta { color: var(--green); font-size: .83rem; }
+  .delta.negative { color: var(--red); }
+  .status { padding: .6rem .7rem; background: var(--neutral); border-radius: .4rem; font-size: .88rem; }
+  .status.blocked { background: var(--sand); }
+  .outcomes-title { margin-bottom: .2rem; }
+  .chart { display: grid; gap: .27rem; margin-block: .7rem; }
+  .chart-row { display: grid; grid-template-columns: 5.1rem minmax(0, 1fr) 5.4rem; align-items: center; gap: .45rem; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; padding: .4rem .38rem; border-radius: .35rem; color: var(--ink); }
+  .chart-row:hover, .chart-row[aria-pressed="true"] { background: var(--neutral); border-color: var(--line); }
+  .chart-label { display: block; color: var(--muted); font-size: .68rem; }
+  .chart-value { text-align: right; font-variant-numeric: tabular-nums; font-size: .85rem; }
+  .track { position: relative; height: .66rem; background: #eef2ef; border-radius: .16rem; }
+  .track::after { content: ""; position: absolute; top: -.2rem; bottom: -.2rem; left: 50%; border-left: 1px solid #526a6a; }
+  .bar { position: absolute; height: 100%; border-radius: .13rem; background: #369575; }
+  .bar.negative { background: #b75e5d; }
+  .bar.restricted { opacity: .58; }
+  .review { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem .8rem; margin-top: .55rem; }
+  .action { background: var(--green); color: #fff; border: 0; border-radius: .4rem; padding: .45rem .8rem; font-weight: 620; }
+  .action:disabled { cursor: default; color: #475957; background: #e9eeeb; }
+  .review-status:not(:empty) { font-size: .86rem; }
+  .footer { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: .75rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: .6rem; font-size: .86rem; color: var(--muted); }
+  a { color: var(--green); text-underline-offset: .17em; }
+  [hidden] { display: none !important; }
+  @media (max-width: 44rem) {
+    .layout { grid-template-columns: 1fr; gap: .75rem; }
+    .assumptions .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .85rem; }
+    .assumptions .facts div:last-child { border-bottom: 1px solid var(--line); }
+  }
+  @media (max-width: 26rem) {
+    .wrap { width: calc(100% - 1.3rem); }
+    .card { padding: .8rem; }
+    .metric { padding: .48rem; }
+    .assumptions .facts div { font-size: .79rem; }
+  }
+</style>
+</head>
+<body>
+<header class="banner">
+  <div class="wrap">
+    <h1>Pricing Decision Lab</h1>
+    <p>Try a price change for a synthetic UK retailer and see what happens to sales, revenue and contribution profit.</p>
+  </div>
+</header>
+<main class="wrap">
+  <noscript><p class="card">Enable JavaScript to try the pricing demo.</p></noscript>
+  <div class="layout">
+    <aside class="card assumptions" aria-label="Scenario assumptions">
+      <div class="field">
+        <label for="profile">Scenario assumptions</label>
+        <select id="profile"></select>
+      </div>
+      <dl class="facts" id="facts"></dl>
+    </aside>
+    <div class="stack">
+      <section class="card recommendation" aria-label="Recommendation">
+        <div>
+          <p class="overline">Engine recommendation</p>
+          <p id="recommendation-note"></p>
+        </div>
+        <strong id="recommendation-price" class="price"></strong>
+      </section>
+      <section class="card" aria-labelledby="inspect-heading">
+        <div class="field">
+          <h2 id="inspect-heading">Inspect a price</h2>
+          <label for="price">Selling price, including VAT</label>
+          <select id="price"></select>
+        </div>
+        <div class="metrics" aria-live="polite">
+          <div class="metric"><span>Weekly units</span><strong id="units"></strong></div>
+          <div class="metric"><span>Revenue excluding VAT</span><strong id="revenue"></strong><small id="revenue-change" class="delta"></small></div>
+          <div class="metric"><span>Contribution profit</span><strong id="profit"></strong><small id="profit-change" class="delta"></small></div>
+        </div>
+        <p class="status" id="price-status" role="status"></p>
+      </section>
+      <section class="card" aria-labelledby="alternatives-heading">
+        <h2 id="alternatives-heading" class="outcomes-title">Weekly contribution change by price</h2>
+        <p class="subtle">Compared with keeping the current price. Select a price to inspect it.</p>
+        <div class="chart" id="chart" role="group" aria-label="Inspect price alternatives"></div>
+      </section>
+      <section class="card" aria-labelledby="risk-heading">
+        <h2 id="risk-heading">Stress-test the decision</h2>
+        <div class="metrics">
+          <div class="metric"><span>Weekly profit change range</span><strong id="range"></strong></div>
+          <div class="metric"><span>Cases with higher profit</span><strong id="profitable"></strong></div>
+          <div class="metric"><span>Cases passing pricing rules</span><strong id="feasible"></strong></div>
+        </div>
+        <p class="subtle">The stress cases vary elasticity by up to 0.5 and unit cost by 10%. They show what could happen under those assumptions.</p>
+        <div class="review">
+          <button class="action" id="review" type="button">Mark price for review</button>
+          <p class="review-status" id="review-status" role="status"></p>
+        </div>
+      </section>
+    </div>
+  </div>
+  <footer class="footer">
+    <span>Illustrative weekly estimates in GBP. Revenue excludes VAT.</span>
+    <a href="https://github.com/S-Bhowmick/dynamic-pricing-profit-optimizer">Project source on GitHub</a>
+  </footer>
+</main>
+<script id="data" type="application/json">[{"title":"Base assumptions","current_price":"12.00","recommended_price":"13.20","baseline_units":"100","unit_cost":"5.00","tax_percent":"20.00","elasticity":"-1.5","stock_limit":null,"minimum_margin_percent":"45.00","maximum_price_change_percent":"10.00","scenarios":[{"price":"10.00","units":"131.45","revenue":"1095.45","contribution":"438.18","profit_change":"-61.82","revenue_change":"95.45","rules_failed":["maximum_price_change","minimum_margin"],"low_change":"-110.00","high_change":"2.00","profitable_cases":1,"feasible_cases":0,"total_cases":4},{"price":"10.80","units":"117.12","revenue":"1054.09","contribution":"468.49","profit_change":"-31.51","revenue_change":"54.09","rules_failed":["minimum_margin"],"low_change":"-61.11","high_change":"5.56","profitable_cases":1,"feasible_cases":2,"total_cases":4},{"price":"11.40","units":"108.00","revenue":"1025.98","contribution":"485.99","profit_change":"-14.01","revenue_change":"25.98","rules_failed":[],"low_change":"-28.95","high_change":"4.02","profitable_cases":1,"feasible_cases":2,"total_cases":4},{"price":"12.00","units":"100.00","revenue":"1000.00","contribution":"500.00","profit_change":"0.00","revenue_change":"0.00","rules_failed":[],"low_change":"0.00","high_change":"0.00","profitable_cases":0,"feasible_cases":4,"total_cases":4},{"price":"12.60","units":"92.94","revenue":"975.90","contribution":"511.19","profit_change":"11.19","revenue_change":"-24.10","rules_failed":[],"low_change":"-5.78","high_change":"26.19","profitable_cases":3,"feasible_cases":4,"total_cases":4},{"price":"13.20","units":"86.68","revenue":"953.46","contribution":"520.07","profit_change":"20.07","revenue_change":"-46.54","rules_failed":[],"low_change":"-12.81","high_change":"50.00","profitable_cases":3,"feasible_cases":4,"total_cases":4},{"price":"14.00","units":"79.36","revenue":"925.82","contribution":"529.04","profit_change":"29.04","revenue_change":"-74.18","rules_failed":["maximum_price_change"],"low_change":"-23.47","high_change":"78.57","profitable_cases":3,"feasible_cases":0,"total_cases":4}]},{"title":"More price-sensitive shoppers","current_price":"12.00","recommended_price":"11.40","baseline_units":"100","unit_cost":"5.00","tax_percent":"20.00","elasticity":"-3.5","stock_limit":null,"minimum_margin_percent":"45.00","maximum_price_change_percent":"10.00","scenarios":[{"price":"10.00","units":"189.29","revenue":"1577.44","contribution":"630.98","profit_change":"130.98","revenue_change":"577.44","rules_failed":["maximum_price_change","minimum_margin"],"low_change":"39.60","high_change":"244.88","profitable_cases":4,"feasible_cases":0,"total_cases":4},{"price":"10.80","units":"144.59","revenue":"1301.35","contribution":"578.38","profit_change":"78.38","revenue_change":"301.35","rules_failed":["minimum_margin"],"low_change":"30.11","high_change":"135.87","profitable_cases":4,"feasible_cases":2,"total_cases":4},{"price":"11.40","units":"119.67","revenue":"1136.82","contribution":"538.49","profit_change":"38.49","revenue_change":"136.82","rules_failed":[],"low_change":"16.54","high_change":"63.87","profitable_cases":4,"feasible_cases":2,"total_cases":4},{"price":"12.00","units":"100.00","revenue":"1000.00","contribution":"500.00","profit_change":"0.00","revenue_change":"0.00","rules_failed":[],"low_change":"0.00","high_change":"0.00","profitable_cases":0,"feasible_cases":4,"total_cases":4},{"price":"12.60","units":"84.30","revenue":"885.17","contribution":"463.66","profit_change":"-36.34","revenue_change":"-114.83","rules_failed":[],"low_change":"-56.38","high_change":"-18.08","profitable_cases":0,"feasible_cases":4,"total_cases":4},{"price":"13.20","units":"71.64","revenue":"787.99","contribution":"429.81","profit_change":"-70.19","revenue_change":"-212.01","rules_failed":[],"low_change":"-106.04","high_change":"-36.78","profitable_cases":0,"feasible_cases":4,"total_cases":4},{"price":"14.00","units":"58.30","revenue":"680.19","contribution":"388.68","profit_change":"-111.32","revenue_change":"-319.81","rules_failed":["maximum_price_change"],"low_change":"-163.16","high_change":"-61.66","profitable_cases":0,"feasible_cases":0,"total_cases":4}]},{"title":"Limited stock","current_price":"12.00","recommended_price":"13.20","baseline_units":"100","unit_cost":"5.00","tax_percent":"20.00","elasticity":"-1.5","stock_limit":"85","minimum_margin_percent":"45.00","maximum_price_change_percent":"10.00","scenarios":[{"price":"10.00","units":"85.00","revenue":"708.33","contribution":"283.33","profit_change":"-141.67","revenue_change":"-141.67","rules_failed":["maximum_price_change","minimum_margin"],"low_change":"-141.67","high_change":"-141.67","profitable_cases":0,"feasible_cases":0,"total_cases":4},{"price":"10.80","units":"85.00","revenue":"765.00","contribution":"340.00","profit_change":"-85.00","revenue_change":"-85.00","rules_failed":["minimum_margin"],"low_change":"-85.00","high_change":"-85.00","profitable_cases":0,"feasible_cases":2,"total_cases":4},{"price":"11.40","units":"85.00","revenue":"807.50","contribution":"382.50","profit_change":"-42.50","revenue_change":"-42.50","rules_failed":[],"low_change":"-42.50","high_change":"-42.50","profitable_cases":0,"feasible_cases":2,"total_cases":4},{"price":"12.00","units":"85.00","revenue":"850.00","contribution":"425.00","profit_change":"0.00","revenue_change":"0.00","rules_failed":[],"low_change":"0.00","high_change":"0.00","profitable_cases":0,"feasible_cases":4,"total_cases":4},{"price":"12.60","units":"85.00","revenue":"892.50","contribution":"467.50","profit_change":"42.50","revenue_change":"42.50","rules_failed":[],"low_change":"42.50","high_change":"42.50","profitable_cases":4,"feasible_cases":4,"total_cases":4},{"price":"13.20","units":"85.00","revenue":"935.00","contribution":"510.00","profit_change":"85.00","revenue_change":"85.00","rules_failed":[],"low_change":"69.69","high_change":"85.00","profitable_cases":4,"feasible_cases":4,"total_cases":4},{"price":"14.00","units":"79.36","revenue":"925.82","contribution":"529.04","profit_change":"104.04","revenue_change":"75.82","rules_failed":["maximum_price_change"],"low_change":"59.03","high_change":"141.67","profitable_cases":4,"feasible_cases":0,"total_cases":4}]}]</script>
+<script>
+  const profiles = JSON.parse(document.querySelector("#data").textContent);
+  const find = (id) => document.getElementById(id);
+  const priceSelect = find("price");
+  const profileSelect = find("profile");
+  const chart = find("chart");
+  const money = new Intl.NumberFormat("en-GB", {style: "currency", currency: "GBP"});
+  const number = new Intl.NumberFormat("en-GB", {maximumFractionDigits: 2});
+  const rules = {
+    maximum_price_change: "Above the permitted price change",
+    minimum_margin: "Below the contribution margin floor",
+    minimum_price: "Below the price floor",
+    maximum_price: "Above the price ceiling",
+    price_ending: "Price ending not allowed",
+  };
+
+  function signedMoney(value) {
+    const amount = Number(value);
+    const sign = amount < 0 ? "−" : amount > 0 ? "+" : "";
+    return sign + money.format(Math.abs(amount));
+  }
+
+  function showDelta(id, value) {
+    const field = find(id);
+    field.textContent = signedMoney(value);
+    field.classList.toggle("negative", Number(value) < 0);
+  }
+
+  function selectProfile() {
+    const profile = profiles[Number(profileSelect.value)];
+    const facts = [
+      ["Current price", money.format(profile.current_price)],
+      ["Weekly demand", number.format(profile.baseline_units) + " units"],
+      ["Variable cost", money.format(profile.unit_cost) + " / unit"],
+      ["VAT", number.format(profile.tax_percent) + "%"],
+      ["Elasticity", number.format(profile.elasticity)],
+      ["Stock limit", profile.stock_limit === null ? "Unlimited" : number.format(profile.stock_limit) + " units"],
+      ["Minimum margin", number.format(profile.minimum_margin_percent) + "%"],
+      ["Maximum price change", number.format(profile.maximum_price_change_percent) + "%"],
+    ];
+    find("facts").replaceChildren(...facts.map(([label, value]) => {
+      const row = document.createElement("div");
+      const key = document.createElement("dt");
+      const result = document.createElement("dd");
+      key.textContent = label;
+      result.textContent = value;
+      row.append(key, result);
+      return row;
+    }));
+
+    const recommendation = profile.scenarios.find((row) => row.price === profile.recommended_price);
+    find("recommendation-price").textContent = recommendation ? money.format(recommendation.price) : "No price";
+    find("recommendation-note").textContent = recommendation
+      ? signedMoney(recommendation.profit_change) + " weekly contribution versus " + money.format(profile.current_price) + "."
+      : "No candidate cleared the business rules and matched current contribution.";
+
+    priceSelect.replaceChildren(...profile.scenarios.map((row) => new Option(money.format(row.price), row.price)));
+    priceSelect.value = profile.scenarios.find((row) => row.price === "11.40")?.price ?? profile.current_price;
+
+    const maximum = Math.max(1, ...profile.scenarios.map((row) => Math.abs(Number(row.profit_change))));
+    chart.replaceChildren(...profile.scenarios.map((row) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "chart-row";
+      button.dataset.price = row.price;
+      const price = document.createElement("span");
+      price.textContent = money.format(row.price);
+      const tag = row.rules_failed.length ? "Restricted"
+        : row.price === profile.current_price ? "Current"
+        : row.price === profile.recommended_price ? "Recommended" : "";
+      if (tag) {
+        const label = document.createElement("small");
+        label.className = "chart-label";
+        label.textContent = tag;
+        price.append(label);
+      }
+      const track = document.createElement("span");
+      track.className = "track";
+      track.setAttribute("aria-hidden", "true");
+      const bar = document.createElement("span");
+      const delta = Number(row.profit_change);
+      const width = Math.abs(delta) / maximum * 50;
+      bar.classList.add("bar");
+      bar.classList.toggle("negative", delta < 0);
+      bar.classList.toggle("restricted", row.rules_failed.length > 0);
+      bar.style.left = (delta < 0 ? 50 - width : 50) + "%";
+      bar.style.width = width + "%";
+      track.append(bar);
+      const change = document.createElement("span");
+      change.className = "chart-value";
+      change.textContent = signedMoney(row.profit_change);
+      const description = money.format(row.price) + ", contribution change " + signedMoney(row.profit_change);
+      button.setAttribute("aria-label", tag ? description + ", " + tag : description);
+      button.append(price, track, change);
+      button.addEventListener("click", () => {
+        priceSelect.value = row.price;
+        showPrice();
+      });
+      return button;
+    }));
+    showPrice();
+  }
+
+  function showPrice() {
+    const profile = profiles[Number(profileSelect.value)];
+    const row = profile.scenarios.find((candidate) => candidate.price === priceSelect.value);
+    find("units").textContent = number.format(row.units);
+    find("revenue").textContent = money.format(row.revenue);
+    find("profit").textContent = money.format(row.contribution);
+    showDelta("revenue-change", row.revenue_change);
+    showDelta("profit-change", row.profit_change);
+    const status = find("price-status");
+    status.textContent = row.rules_failed.length
+      ? row.rules_failed.map((rule) => rules[rule]).join(" · ")
+      : row.price === profile.current_price ? "Current selling price" : "Passes the pricing rules";
+    status.classList.toggle("blocked", row.rules_failed.length > 0);
+    find("range").textContent = signedMoney(row.low_change) + " to " + signedMoney(row.high_change);
+    find("profitable").textContent = row.profitable_cases + " / " + row.total_cases;
+    find("feasible").textContent = row.feasible_cases + " / " + row.total_cases;
+    find("review").disabled = row.rules_failed.length > 0;
+    find("review-status").textContent = "";
+    for (const button of chart.children) {
+      button.setAttribute("aria-pressed", button.dataset.price === row.price ? "true" : "false");
+    }
+  }
+
+  profileSelect.replaceChildren(...profiles.map((profile, index) => new Option(profile.title, index)));
+  profileSelect.addEventListener("change", selectProfile);
+  priceSelect.addEventListener("change", showPrice);
+  find("review").addEventListener("click", () => {
+    find("review-status").textContent = money.format(priceSelect.value) + " marked for review in this demo.";
+  });
+  selectProfile();
+</script>
+</body>
+</html>
