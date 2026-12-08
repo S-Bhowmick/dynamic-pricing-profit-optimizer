@@ -59,6 +59,8 @@ python -m unittest discover -s tests -v
 python -m pricing fixtures/uk_demo.json
 ```
 
+Repository maintainers can run both the Python and container checks on demand from **Actions → Python checks → Run workflow**.
+
 The CLI example uses the Python standard library. It returns `13.20` as the recommended price in GBP. Copy the example JSON to try another scenario. Use decimal strings for monetary amounts and rates, specify one currency throughout, and set the input tax rate to zero when the entered prices already exclude tax.
 
 ## Rebuild the browser demo
