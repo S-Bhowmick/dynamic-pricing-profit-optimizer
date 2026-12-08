@@ -16,3 +16,4 @@ jobs:
       - run: python -m pip check
       - run: python -m unittest discover -s tests -v
       - run: python -m pricing fixtures/uk_demo.json
+      - run: python -m demo.build --check
