@@ -9,6 +9,7 @@ import streamlit as st
 
 from pricing.engine import display_amount
 from pricing.monitoring import Comparison, Guardrails, Performance, monitor, read_store_weeks
+from pricing.price_checks import applied_template, read_prices, reconcile_prices
 
 SAMPLE = Path(__file__).resolve().parents[1] / "fixtures/monitoring_uk.csv"
 
@@ -151,3 +152,47 @@ def monitoring_workspace() -> None:
     st.download_button("Download monitoring report", export.to_csv(index=False),
                        file_name="rollout-monitoring.csv", mime="text/csv")
     trends(report.weekly, currency)
+
+
+def price_check_workspace() -> None:
+    with st.expander("Check applied prices"):
+        st.write("Compare an approved price export with a snapshot from the same rollout and sales channel.")
+        approved_file = st.file_uploader("Approved price changes CSV", type=["csv"])
+        if approved_file is None:
+            return
+        try:
+            approved = read_prices(approved_file.getvalue().decode("utf-8-sig"), approved=True)
+        except ValueError as error:
+            st.error(f"Approved file: {error}")
+            return
+        st.download_button(
+            "Download applied price template", applied_template(approved),
+            file_name="applied-prices-template.csv", mime="text/csv",
+        )
+        applied_file = st.file_uploader("Applied prices CSV", type=["csv"])
+        if applied_file is None:
+            return
+        try:
+            applied = read_prices(applied_file.getvalue().decode("utf-8-sig"), approved=False)
+        except ValueError as error:
+            st.error(f"Applied file: {error}")
+            return
+        table = pd.DataFrame(reconcile_prices(approved, applied))
+        matches = int(table["status"].eq("Matched").sum())
+        outside = int(table["status"].eq("Outside batch").sum())
+        discrepancy = len(approved) - matches
+        left, middle, right = st.columns(3)
+        left.metric("Matched approved prices", f"{matches} / {len(approved)}")
+        middle.metric("Approved prices to check", discrepancy)
+        right.metric("Applied rows outside batch", outside)
+        if discrepancy:
+            st.warning("Check missing prices, amount differences, and price settings before interpreting the rollout.")
+        st.dataframe(table, hide_index=True, width="stretch", column_order=(
+            "sku", "store", "status", "approved_price", "applied_price", "detail",
+            "approved_currency", "applied_currency", "approved_price_basis", "applied_price_basis",
+            "approved_tax_rate", "applied_tax_rate",
+        ))
+        st.download_button(
+            "Download price reconciliation", table.to_csv(index=False),
+            file_name="price-reconciliation.csv", mime="text/csv",
+        )

@@ -25,3 +25,12 @@ Set how much contribution, units, margin, or in-stock rate can fall. The app eva
 In the synthetic example, matched weekly contribution rises from **£2,575.00 to £2,777.50**. Leeds breaches all four default guardrails. The aggregate in-stock rate also breaches its guardrail. Manchester is excluded because it is missing the week beginning 26 October 2026.
 
 The report describes observed changes. Seasonality, promotions, and inventory can influence results. Use the [controlled pilot](portfolio-pilot.md) for a comparison against a holdout.
+
+
+## Check that approved prices went live
+
+In **Monitoring → Check applied prices**, upload an approved price-change export from the portfolio review. Download the applied price template or align your catalogue export to its columns. Use one row per SKU-store from a single snapshot, for the same rollout date and sales channel. Keep the SKU and store IDs exactly as they appear in the approval file.
+
+Record the catalogue selling price as `applied_price` with its currency, tax rate as a decimal fraction, and `inclusive` or `exclusive` price basis. Compare the results by SKU-store. Amounts are compared only where currency, price basis, and tax rate match. Rows outside the approved batch are listed for reference. An entire catalogue can include these rows legitimately.
+
+Download the reconciliation CSV to review missing and mismatched prices with the rollout team. The tool compares the two files supplied. For a pilot, retain dated catalogue snapshots and confirm the snapshots represent the prices customers were offered.
