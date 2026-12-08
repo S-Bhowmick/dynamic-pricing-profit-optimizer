@@ -1,6 +1,7 @@
 """Exercise both model pipeline CLIs against a small, synthetic M5-format dataset."""
 
 import csv
+import hashlib
 import json
 import math
 import random
@@ -80,8 +81,18 @@ class ModelPipelineTests(unittest.TestCase):
             self.assertEqual(coverage["rows_missing_price"], 14)
             self.assertEqual(coverage["positive_sales_missing_price"], 0)
 
-            self.run_module("pricing.demand", "--panel", panel, "--output", report_path)
+            self.run_module(
+                "pricing.demand", "--panel", panel, "--output", report_path, "--data-source", "synthetic",
+            )
             report = json.loads(report_path.read_text(encoding="utf-8"))
+            source = report["provenance"]
+            self.assertEqual(source["panel_sha256"], hashlib.sha256(panel.read_bytes()).hexdigest())
+        self.assertEqual(source["data_source"], "synthetic")
+        self.assertEqual(source["backtest"], {"folds": 4, "weeks_per_fold": 4})
+        self.assertEqual(source["sku_store_series"], SKU_COUNT)
+        self.assertEqual(source["first_week"], FIRST_DAY.isoformat())
+        self.assertEqual(source["last_week"], (FIRST_DAY + timedelta(weeks=WEEKS - 1)).isoformat())
+        self.assertIn("scikit-learn", source["versions"])
         self.assertEqual(report["complete_priced_sku_weeks"], SKU_COUNT * WEEKS - 2)
         self.assertEqual(report["forecast"]["test_rows"], SKU_COUNT * 16)
         self.assertTrue(math.isfinite(report["forecast"]["gradient_boosting"]["mae_units"]))

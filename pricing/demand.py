@@ -1,8 +1,12 @@
 """Benchmark weekly sales forecasts and estimate observational price elasticity."""
 
 import argparse
+import hashlib
 import json
+import platform
+from importlib.metadata import version
 from pathlib import Path
+from typing import BinaryIO
 
 import numpy as np
 import pandas as pd
@@ -18,9 +22,9 @@ FEATURES = (
 DAILY_COLUMNS = ("id", "cat_id", "date", "wm_yr_wk", "units", "sell_price_usd")
 
 
-def weekly_panel(path: Path) -> pd.DataFrame:
+def weekly_panel(source: Path | BinaryIO) -> pd.DataFrame:
     """Aggregate complete M5 retail weeks with a consistent positive recorded price."""
-    daily = pd.read_csv(path, usecols=DAILY_COLUMNS)
+    daily = pd.read_csv(source, usecols=DAILY_COLUMNS)
     daily["date"] = pd.to_datetime(daily["date"], format="%Y-%m-%d", errors="raise")
     if daily[list(DAILY_COLUMNS[:-1])].isna().any().any():
         raise ValueError("Missing identifiers, dates, week codes, or units in daily panel")
@@ -209,6 +213,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--panel", type=Path, default=Path("data/processed/m5_sample.csv"))
     parser.add_argument("--output", type=Path, default=Path("data/processed/model_report.json"))
+    parser.add_argument("--data-source", choices=("m5", "synthetic", "unspecified"), default="unspecified")
     parser.add_argument("--folds", type=int, default=4)
     parser.add_argument("--weeks-per-fold", type=int, default=4)
     args = parser.parse_args()
@@ -217,13 +222,29 @@ def main() -> None:
     if args.panel.resolve() == args.output.resolve():
         parser.error("Use a separate output path for the model report")
     try:
-        weekly = weekly_panel(args.panel)
+        with args.panel.open("rb") as panel:
+            panel_digest = hashlib.file_digest(panel, "sha256").hexdigest()
+            panel.seek(0)
+            weekly = weekly_panel(panel)
         features = forecast_features(weekly)
         report = {
             "complete_priced_sku_weeks": len(weekly),
             "forecast": rolling_backtest(features, args.folds, args.weeks_per_fold),
             "next_week_forecast": next_week_forecast(weekly, features),
             "elasticity": elasticity_report(weekly),
+        }
+        report["provenance"] = {
+            "schema_version": 1,
+            "data_source": args.data_source,
+            "panel_sha256": panel_digest,
+            "first_week": weekly["week"].min().date().isoformat(),
+            "last_week": weekly["week"].max().date().isoformat(),
+            "sku_store_series": int(weekly["id"].nunique()),
+            "backtest": {"folds": args.folds, "weeks_per_fold": args.weeks_per_fold},
+            "versions": {
+                "python": platform.python_version(),
+                **{package: version(package) for package in ("numpy", "pandas", "scikit-learn", "statsmodels", "scipy")},
+            },
         }
         result = json.dumps(report, indent=2, allow_nan=False) + "\n"
         args.output.parent.mkdir(parents=True, exist_ok=True)
