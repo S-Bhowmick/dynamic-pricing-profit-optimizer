@@ -1,0 +1,43 @@
+import unittest
+from pathlib import Path
+
+from streamlit.testing.v1 import AppTest
+
+DASHBOARD = Path(__file__).resolve().parents[1] / "dashboard.py"
+
+
+class DashboardTests(unittest.TestCase):
+    def setUp(self):
+        self.app = AppTest.from_file(str(DASHBOARD), default_timeout=15).run()
+        self.assertFalse(self.app.exception)
+
+    def metric(self, label):
+        return next(metric.value for metric in self.app.metric if metric.label == label)
+
+    def test_uk_demo_and_review(self):
+        self.assertEqual(self.metric("Recommended price"), "£13.20")
+        self.assertEqual(self.metric("Weekly contribution"), "£520.07")
+        self.assertEqual(self.metric("Profitable cases"), "3 / 4")
+        self.app.button[0].click().run()
+        self.assertIn("Saved for £13.20", self.app.success[0].value)
+        self.app.number_input(key="uk_units").set_value(80.0).run()
+        self.assertFalse(self.app.success)
+
+    def test_missing_cost_withholds_profit_recommendation(self):
+        self.app.checkbox(key="uk_cost_known").uncheck().run()
+        self.assertFalse(self.app.exception)
+        self.assertEqual(self.metric("Current price"), "£12.00")
+        self.assertEqual(self.metric("Weekly contribution"), "Unavailable")
+        self.assertFalse(self.app.button)
+
+    def test_invalid_price_is_reported_and_can_be_corrected(self):
+        self.app.text_input(key="uk_candidates").set_value("bad price").run()
+        self.assertFalse(self.app.exception)
+        self.assertIn("Enter valid prices", self.app.error[0].value)
+        self.app.text_input(key="uk_candidates").set_value("12.00, 13.20").run()
+        self.assertFalse(self.app.error)
+        self.assertEqual(self.metric("Recommended price"), "£13.20")
+
+
+if __name__ == "__main__":
+    unittest.main()

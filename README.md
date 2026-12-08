@@ -18,13 +18,24 @@ The simulator compares a product’s current price with supplied candidate price
 
 The example assumes a 20% VAT rate, £5.00 variable cost per unit, a 45% minimum contribution margin, a 10% maximum price change, and a demand elasticity of −1.5. These inputs are illustrative.
 
+## Business dashboard
+
+Compare weekly price scenarios, stress-test contribution profit, and review forecast evidence in the Streamlit dashboard.
+
+```sh
+python -m pip install -r requirements-dashboard.txt
+python -m streamlit run dashboard.py
+```
+
+The UK example opens with illustrative inputs. See the [dashboard guide](docs/dashboard.md) for market settings, pricing rules, and the review workflow.
+
 ## Run locally
 
-Use Python 3.12. The simulator uses the standard library. The full test suite also needs the modelling dependencies.
+Use Python 3.12. The simulator uses the standard library. The full test suite also needs the modelling and dashboard dependencies.
 
 ```sh
 python -m pricing fixtures/uk_demo.json
-python -m pip install -r requirements-models.txt
+python -m pip install -r requirements-models.txt -r requirements-dashboard.txt
 python -m unittest discover -s tests -v
 ```
 
@@ -45,13 +56,14 @@ The [data pipeline guide](docs/m5-data.md) covers the M5 sales and price panel. 
 1. **Pricing simulator.** A reproducible synthetic UK example, rule checks, tests, and a GitHub Actions workflow.
 2. **Kaggle M5 data pipeline.** Joins historical sales, calendar events, and weekly selling prices. The CLI reports price coverage and keeps raw downloads out of Git via the default data paths. [Kaggle M5 data](https://www.kaggle.com/competitions/m5-forecasting-accuracy/data)
 3. **Demand and elasticity models.** Compares seasonal and gradient-boosted forecasts using rolling validation and reports historical price support and observational elasticity. M5 profit simulations will require illustrative costs because the dataset lacks verified unit costs.
-4. **Business dashboard.** Add scenario comparisons, uncertainty, market settings, and a recommendation review workflow.
+4. **Business dashboard.** Compares price scenarios and sensitivity cases, supports UK and custom market settings, and records session-level reviews.
 5. **Pilot and portfolio optimization.** Add approval exports, combined pricing constraints, and a framework for measuring incremental profit in a controlled pilot.
 
 ## Repository structure
 
 | Path | Purpose |
 |---|---|
+| `dashboard.py` | Streamlit price simulator and evidence review |
 | `pricing/` | Scenario engine, data ingestion, and weekly demand models |
 | `docs/m5-data.md` | Data acquisition, panel structure, and validation |
 | `docs/demand-models.md` | Forecast backtesting and elasticity results |

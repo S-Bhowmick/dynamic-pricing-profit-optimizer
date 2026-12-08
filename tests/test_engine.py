@@ -3,6 +3,7 @@ from dataclasses import replace
 from decimal import Decimal as D
 
 from pricing.engine import PricingInputs, evaluate, recommend
+from pricing.sensitivity import stress_price
 
 
 class PricingTests(unittest.TestCase):
@@ -40,6 +41,36 @@ class PricingTests(unittest.TestCase):
     def test_withholds_recommendation_when_all_prices_violate_rules(self):
         inputs = replace(self.inputs, minimum_margin=D("0.90"))
         self.assertIsNone(recommend(evaluate(inputs, [D("13.20")])))
+
+    def test_inventory_caps_sales_and_profit(self):
+        inputs = replace(self.inputs, available_units=D("90"))
+        baseline, discount = evaluate(inputs, [D("11.40")])
+        self.assertEqual(baseline.expected_units, D("90"))
+        self.assertEqual(discount.expected_units, D("90"))
+        self.assertEqual(baseline.contribution_profit, D("450"))
+
+    def test_price_bounds_and_endings_apply_to_current_and_candidate_prices(self):
+        inputs = replace(
+            self.inputs, minimum_price=D("11.49"), maximum_price=D("12.99"),
+            price_endings=(49, 99),
+        )
+        baseline, lower, higher, eligible = evaluate(inputs, [D("11.40"), D("13.00"), D("12.99")])
+        self.assertEqual(baseline.rules_failed, ("price_ending",))
+        self.assertEqual(lower.rules_failed, ("minimum_price", "price_ending"))
+        self.assertEqual(higher.rules_failed, ("maximum_price", "price_ending"))
+        self.assertEqual(eligible.rules_failed, ())
+        self.assertEqual(recommend([baseline, lower, higher, eligible]), eligible)
+
+    def test_sensitivity_recomputes_baseline_and_rules_for_each_case(self):
+        result = stress_price(self.inputs, D("13.20"), D("0.5"), D("0.10"))
+        self.assertEqual(result.total_cases, 4)
+        self.assertLess(result.low_profit_change, result.high_profit_change)
+        self.assertGreater(result.high_profit_change, D("20.07"))
+        self.assertEqual(result.feasible_cases, 4)
+        hold = stress_price(self.inputs, D("12"), D("0"), D("0"))
+        self.assertEqual(hold.total_cases, 1)
+        self.assertEqual(hold.low_profit_change, D("0"))
+        self.assertEqual(hold.profitable_cases, 0)
 
     def test_rejects_invalid_price(self):
         for price in (D("0"), D("NaN"), D("12.001")):

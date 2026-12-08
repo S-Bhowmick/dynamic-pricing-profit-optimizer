@@ -9,7 +9,7 @@ From the repository root, create the M5 sample using the [data guide](m5-data.md
 ```sh
 python -m pip install -r requirements-models.txt
 python -m pricing.demand
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests -p 'test_demand.py' -v
 ```
 
 The command writes `data/processed/model_report.json`. Use `--panel` and `--output` for custom paths and `--folds` and `--weeks-per-fold` to change the evaluation window. The simulator and the data ingestion command still run with Python's standard library.

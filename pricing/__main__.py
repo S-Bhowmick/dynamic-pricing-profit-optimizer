@@ -17,7 +17,15 @@ def main() -> None:
         data = json.loads(args.scenario.read_text(encoding="utf-8"), parse_float=Decimal)
         if data["currency"] not in ("GBP", "USD", "EUR"):
             raise ValueError("Use GBP, USD or EUR in this milestone.")
-        inputs = PricingInputs(**{key: Decimal(value) for key, value in data["pricing"].items()})
+        values = data["pricing"]
+        optional = ("available_units", "minimum_price", "maximum_price")
+        inputs = PricingInputs(
+            price_endings=tuple(int(ending) for ending in values.get("price_endings", [])),
+            **{
+                key: None if value is None and key in optional else Decimal(value)
+                for key, value in values.items() if key != "price_endings"
+            },
+        )
         scenarios = evaluate(inputs, [Decimal(value) for value in data["candidate_prices"]])
     except (OSError, DecimalException, ValueError, TypeError, KeyError, AttributeError) as error:
         parser.error(str(error))
